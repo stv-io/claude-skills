@@ -52,11 +52,55 @@ def test_info_lists_changes(repo):
     assert i["description"].endswith(os.path.join(".git", "pre-pr-review", "description.md"))
 
 
-def test_crit_args_description_first_no_deleted(repo):
-    lines = run(repo, "crit-args", "main").stdout.splitlines()
-    assert lines[0].endswith("description.md")
-    assert "gone.py" not in lines and "old.txt" not in lines
-    assert set(lines[1:]) == {"keep.py", "added.py", "new.txt", "untracked.md"}
+def test_crit_args_is_git_mode(repo):
+    # No file arguments: crit shows diffs only in its git mode.
+    assert run(repo, "crit-args", "main").stdout.splitlines() == ["--base-branch", "main"]
+
+
+def write_desc(repo, text):
+    run(repo, "init", "main")
+    (repo / ".git" / "pre-pr-review" / "description.md").write_text(text)
+
+
+def test_stage_and_unstage(repo):
+    write_desc(repo, "# Title\n\n![plan](assets/plan.png)\n")
+    p = run(repo, "stage", "main")
+    assert p.returncode == 0, p.stderr
+    staged = repo / "PR-DESCRIPTION.md"
+    text = staged.read_text()
+    assert text.startswith("# Title\n"), "line numbers must match the draft"
+    assert "](.git/pre-pr-review/assets/plan.png)" in text
+    # the staged copy is not part of the change request
+    i = json.loads(run(repo, "info", "main").stdout)
+    assert "PR-DESCRIPTION.md" not in {c["path"] for c in i["changed"]}
+    assert run(repo, "unstage").returncode == 0
+    assert not staged.exists()
+    assert run(repo, "unstage").returncode == 0, "unstage with nothing staged is fine"
+
+
+def test_info_clean_tree_ignores_staged_copy(repo):
+    (repo / "untracked.md").unlink()
+    write_desc(repo, "# T\n")
+    run(repo, "stage", "main")
+    assert json.loads(run(repo, "info", "main").stdout)["uncommitted"] is False
+
+
+def test_stage_refuses_foreign_file(repo):
+    write_desc(repo, "# T\n")
+    (repo / "PR-DESCRIPTION.md").write_text("someone else's\n")
+    assert run(repo, "stage", "main").returncode == 3
+    assert run(repo, "unstage").returncode == 3
+    assert (repo / "PR-DESCRIPTION.md").read_text() == "someone else's\n"
+
+
+def test_stage_refuses_ignored(repo):
+    write_desc(repo, "# T\n")
+    (repo / ".git" / "info" / "exclude").write_text("PR-DESCRIPTION.md\n")
+    assert run(repo, "stage", "main").returncode == 3
+
+
+def test_stage_needs_description(repo):
+    assert run(repo, "stage", "main").returncode == 3
 
 
 def test_init_copies_single_template(repo):
@@ -74,8 +118,8 @@ def test_init_copies_single_template(repo):
 
 def test_runs_from_a_subfolder(repo):
     (repo / "sub").mkdir()
-    lines = run(repo / "sub", "crit-args", "main").stdout.splitlines()
-    assert "keep.py" in lines
+    paths = {c["path"] for c in json.loads(run(repo / "sub", "info", "main").stdout)["changed"]}
+    assert "keep.py" in paths
 
 
 def test_bad_base_exits_2(repo):

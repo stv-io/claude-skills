@@ -16,13 +16,15 @@ It doesn't replace the user's go-ahead for opening the PR.
 ```bash
 pre-pr-review info [BASE]       # JSON: branch, base, merge base, changed and deleted files, draft paths, PR template
 pre-pr-review init [BASE]       # create the draft folder; copy in the repo's PR template if there is exactly one
-pre-pr-review crit-args [BASE]  # crit's arguments, one per line: the description, then every changed file
+pre-pr-review stage [BASE]      # copy the description to PR-DESCRIPTION.md at the repo root, for crit
+pre-pr-review unstage           # delete that copy (only if this tool made it)
+pre-pr-review crit-args [BASE]  # crit's arguments, one per line: --base-branch BASE
 ```
 
 It is `bin/pre-pr-review` in this skill's folder (Python 3.9+, standard library). BASE defaults to
 origin/HEAD, then origin/main, origin/master, main, master. If the user passed a base
 (`/pre-pr-review develop`), use it. Exit 2 means git failed, usually because the BASE doesn't
-exist. Fix the BASE; don't carry on.
+exist. Fix the BASE; don't carry on. Exit 3 means `stage` refused; it says why.
 
 ## Steps
 
@@ -40,25 +42,26 @@ exist. Fix the BASE; don't carry on.
      say which one you used. Read the repo's `CONTRIBUTING`, `AGENTS.md` and `CLAUDE.md` for PR
      rules, plus any naming rules from the user's skills (e.g. a Jira key in the title).
    - Write it for the reviewers: what changed and why, how it was tested, the risk and the
-     rollout, and anything the reviewer must look at. List deleted files by name, because the
-     diff view can't show them (see below).
+     rollout, and anything the reviewer must look at.
    - Put screenshots and diagrams in `assets_dir` and link them with relative paths
      (`![plan](assets/plan.png)`).
-4. **Open crit.** Run crit from the repo root **in the background**, with the arguments from
-   `crit-args`:
+4. **Open crit.** Stage the description, then run crit from the repo root **in the background**
+   with the arguments from `crit-args`, and unstage as soon as crit exits:
 
    ```bash
-   cd "$(git rev-parse --show-toplevel)" && pre-pr-review crit-args | tr '\n' '\0' | xargs -0 crit
+   cd "$(git rev-parse --show-toplevel)" && pre-pr-review stage \
+     && { pre-pr-review crit-args | tr '\n' '\0' | xargs -0 crit; pre-pr-review unstage; }
    ```
 
-   Pass the user the URL crit prints: *"crit is open at http://localhost:NNNN: the description is
-   the first file, then the diff. Comment, then click Finish Review."* Wait for crit to exit. Don't
-   read the review early.
+   Pass the BASE to all three if the user gave one. Pass the user the URL crit prints: *"crit is
+   open at http://localhost:NNNN: the diff of every changed file, and the description as
+   PR-DESCRIPTION.md (click Document to read it rendered). Comment, then click Finish Review."*
+   Wait for crit to exit. Don't read the review early.
 5. **Revise.** When crit exits, read what it printed. For each comment, edit the description or
-   the code, then reply in crit (`crit comment --reply-to <id> --author 'Claude Code' '<what you
-   did>'`; use `--json` for several replies). Don't resolve comments yourself. If a code change
-   adds or removes a file, run `crit-args` again. Then start the next round with the same command
-   and wait again. Stop when a round finishes with no comments.
+   the code, then reply in crit. Comments on PR-DESCRIPTION.md are about the draft
+   `description`: edit the draft (same line numbers), never the copy, which `stage` rewrites (`crit comment --reply-to <id> --author 'Claude Code' '<what you
+   did>'`; use `--json` for several replies). Don't resolve comments yourself. Then start the next round with
+   the same command (it stages the revised draft) and wait again. Stop when a round finishes with no comments.
 6. **Hand over.** Show the final title, the source and target branch, and the exact command,
    with the approved body passed as a file:
 
@@ -77,22 +80,26 @@ exist. Fix the BASE; don't carry on.
 
 ## What crit shows, and what it doesn't
 
-Tested with crit 1.8.0:
+Tested with crit 0.24.0:
 
-- **One session, two parts:** passing the description and the changed files as file arguments
-  gives one crit session. The description is rendered as markdown and each code file as a diff
-  against the base branch.
+- **Why there are no file arguments.** crit has two modes. Given files (`crit a.py b.md`), it
+  opens each one as the whole document, and code files get no Diff toggle. Given none, it works
+  out the change from git and shows each file as a diff against `--base-branch`, the way the PR
+  will look. The review needs the second, so the description has to reach crit as an untracked
+  file in the working tree: that is what `stage` is for. A git-ignored file would not be listed,
+  so `stage` refuses one.
+- **The copy is short-lived.** `PR-DESCRIPTION.md` exists only while crit runs, so a `git add -A`
+  between rounds can't pick it up, and `info` leaves it out of `changed` and `uncommitted`. It
+  ends with a marker comment; `unstage` deletes only a file with that marker, and `stage` won't
+  overwrite one without it. crit lists it with the other new files, usually last, and opens
+  markdown as a diff: the Document toggle on its header renders it.
 - **Uncommitted edits are included.** crit diffs the working tree, and its scope picker switches
   between all changes, the branch's changes and the unstaged ones. Don't use `crit --range`
-  here: it ignores file arguments, so the description wouldn't show, and it leaves out
-  uncommitted edits.
-- **Deleted files are not shown,** because crit can't open a file that's gone. `info` lists them
-  under `deleted`, and the description must name them.
-- **New files are labelled "modified"** in crit's file list. That's cosmetic, and the diff is
-  still correct.
-- **Images in the description render.** crit rewrites a relative image link in a reviewed
-  markdown file to its `/files/` endpoint, relative to that file. It serves files from inside
-  `.git/`, so `![plan](assets/plan.png)` in the description shows the file in `assets_dir`.
+  here: it leaves out uncommitted edits and the untracked description.
+- **Deleted files are shown,** with a "Deleted" badge.
+- **Images in the description render.** `stage` points `assets/…` links at the draft's
+  `assets_dir` (`.git/pre-pr-review/assets/…`), and crit serves files from inside `.git/`. In a
+  linked worktree the git dir is outside the repo root, and crit may not serve it there.
 
 ## Afterwards
 
