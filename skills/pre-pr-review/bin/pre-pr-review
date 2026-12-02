@@ -2,19 +2,27 @@
 """pre-pr-review: gather what a crit review of a change request needs.
 
   pre-pr-review info [BASE]       JSON: branch, base, merge base, changed files, draft paths, template
-  pre-pr-review crit-args [BASE]  the arguments for `crit`: the description, then every changed file
   pre-pr-review init [BASE]       create the draft folder; copy the repo's PR template in if there is one
+  pre-pr-review stage [BASE]      copy the description to PR-DESCRIPTION.md at the repo root, for crit
+  pre-pr-review unstage           delete that copy
+  pre-pr-review crit-args [BASE]  the arguments for `crit`, one per line: --base-branch BASE
 
 BASE defaults to origin/HEAD, then origin/main, origin/master, main, master. Changed files are
 those that differ between the merge base and the working tree, so uncommitted edits count, and
-untracked files that are not ignored are included. Deleted files are listed in `info` but not in
-`crit-args`: crit cannot open a file that is gone.
+untracked files that are not ignored are included.
+
+crit shows diffs only in its git mode, which it uses when it is given no file arguments: given
+files, it opens each as a whole document. So the review runs `crit --base-branch BASE` and the
+description reaches it as an untracked file: `stage` writes PR-DESCRIPTION.md (image links
+pointed at the draft's assets), and `unstage` removes it as soon as crit exits, so it can't be
+committed by accident. `unstage` only deletes a file that ends with this tool's marker line.
 
 The draft lives in the git dir (`.git/pre-pr-review/`, or the worktree's own git dir), so it is
 never committed and each worktree has its own. Run from inside the repo.
 
-Exit code 2 when git fails (a bad BASE, not a repo). Only `init` writes anything, and only
-inside the git dir.
+Exit code 2 when git fails (a bad BASE, not a repo); 3 when `stage` refuses (PR-DESCRIPTION.md is
+tracked, ignored, or not this tool's copy, or there is no description yet). `init` writes only
+inside the git dir; `stage` and `unstage` touch only PR-DESCRIPTION.md.
 """
 import json
 import os
@@ -28,6 +36,8 @@ TEMPLATES = (
     "docs/pull_request_template.md", ".bitbucket/pull_request_template.md",
 )
 TEMPLATE_DIRS = (".github/PULL_REQUEST_TEMPLATE", ".gitlab/merge_request_templates")
+STAGED = "PR-DESCRIPTION.md"
+MARKER = "<!-- pre-pr-review: review copy of the draft description; deleted when crit exits -->"
 
 
 def git(*args, ok=(0,)):
@@ -87,10 +97,11 @@ def collect(base_arg):
         else:
             changed.append({"path": parts[-1], "status": {"A": "added", "M": "modified"}.get(st, st)})
     for p in git("ls-files", "--others", "--exclude-standard").splitlines():
-        changed.append({"path": p, "status": "untracked"})
+        if p != STAGED:
+            changed.append({"path": p, "status": "untracked"})
     draft = os.path.join(os.path.abspath(git("rev-parse", "--git-dir").strip()), "pre-pr-review")
     remote = git("remote", "get-url", "origin", ok=(0, 2)).strip()
-    dirty = bool(git("status", "--porcelain", "--untracked-files=normal").strip())
+    dirty = any(l[3:] != STAGED for l in git("status", "--porcelain", "--untracked-files=normal").splitlines())
     return {
         "repo": top,
         "branch": git("rev-parse", "--abbrev-ref", "HEAD").strip(),
@@ -105,8 +116,55 @@ def collect(base_arg):
         "draft_dir": draft,
         "description": os.path.join(draft, "description.md"),
         "assets_dir": os.path.join(draft, "assets"),
+        "staged_description": os.path.join(top, STAGED),
         "templates": template(top),
     }
+
+
+def is_ours(path):
+    try:
+        with open(path) as f:
+            return f.read().rstrip("\n").endswith(MARKER)
+    except OSError:
+        return False
+
+
+def stage(i):
+    path = i["staged_description"]
+    if git("ls-files", "--", STAGED).strip():
+        return refuse(f"{STAGED} is tracked in this repo; not overwriting it")
+    if subprocess.run(["git", "check-ignore", "-q", STAGED]).returncode == 0:
+        return refuse(f"{STAGED} is git-ignored, so crit would not list it; un-ignore it for the review")
+    if os.path.exists(path) and not is_ours(path):
+        return refuse(f"{STAGED} exists and is not a copy this tool made; move it away first")
+    if not os.path.isfile(i["description"]):
+        return refuse(f"no description at {i['description']}; run init and write it first")
+    text = open(i["description"]).read()
+    rel_assets = os.path.relpath(i["assets_dir"], i["repo"]).replace(os.sep, "/")
+    for pre in ("](", 'src="', "src='"):
+        for a in ("assets/", "./assets/"):
+            text = text.replace(pre + a, pre + rel_assets + "/")
+    with open(path, "w") as f:
+        f.write(text.rstrip("\n") + "\n\n" + MARKER + "\n")
+    print(path)
+    return 0
+
+
+def unstage():
+    path = os.path.join(git("rev-parse", "--show-toplevel").strip(), STAGED)
+    if not os.path.exists(path):
+        print(f"no {STAGED} to remove")
+    elif is_ours(path):
+        os.remove(path)
+        print(f"removed {path}")
+    else:
+        return refuse(f"{STAGED} is not a copy this tool made; leaving it")
+    return 0
+
+
+def refuse(msg):
+    sys.stderr.write(f"pre-pr-review: {msg}\n")
+    return 3
 
 
 def main(argv):
@@ -114,15 +172,19 @@ def main(argv):
         print(__doc__.strip())
         return 0
     cmd, base = argv[1], (argv[2] if len(argv) > 2 else None)
-    if cmd not in ("info", "crit-args", "init"):
+    if cmd not in ("info", "crit-args", "init", "stage", "unstage"):
         sys.stderr.write(f"pre-pr-review: unknown command {cmd!r}\n")
         return 2
+    if cmd == "unstage":
+        return unstage()
     i = collect(base)
     if cmd == "info":
         print(json.dumps(i, indent=2))
     elif cmd == "crit-args":
-        for a in [i["description"]] + [c["path"] for c in i["changed"]]:
-            print(a)
+        print("--base-branch")
+        print(i["base"])
+    elif cmd == "stage":
+        return stage(i)
     else:  # init
         os.makedirs(i["assets_dir"], exist_ok=True)
         if not os.path.exists(i["description"]):
