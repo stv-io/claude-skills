@@ -154,6 +154,33 @@ click Connect in the target browser and name it there (`dia-work`). That
 renames it inside the extension, so even a session that never reads this
 registry sees a meaningful name in the raw MCP listing.
 
+## Opening a URL in a profile (`openProfile`)
+
+The registry can also say how to open a page in each profile from outside the
+browser, for tools that aren't Claude in Chrome. One example is a terminal
+key that opens a dev server's URL in a chosen profile. The field is
+`openProfile`:
+
+| App | `openProfile` holds | Opened with |
+|---|---|---|
+| Dia | the profile's name as Dia shows it (`myops.co.il`) | Dia's AppleScript: `make new tab at end of tabs of <profile>`, then `focus` |
+| Chrome | the profile folder: `chrome://version` → "Profile Path", last part (`Default`, `Profile 3`) | `open -na "Google Chrome" --args --profile-directory=<folder> <url>` |
+
+```bash
+browsers add dia-work --open-profile "myops.co.il"
+browsers add chrome-work --open-profile "Profile 3"
+browsers add chrome-work --open-profile ""        # clear it
+```
+
+- **Don't guess the value.** Ask the user, or read Dia's profile names with
+  `osascript -e 'tell application "Dia" to get name of profiles of window 1'`.
+  macOS keeps Chrome's profile list private, so Chrome folders come from the
+  user reading `chrome://version` in each profile.
+- **Don't launch Dia with `open -n`.** Dia allows one instance and shows "Dia
+  is already open" instead of opening the page.
+- `openProfile` is separate from `deviceId`. It doesn't change which browser
+  Claude in Chrome acts in, and the rule above still applies.
+
 ## When it breaks
 
 The extension's auth expires periodically, and re-authenticating or
@@ -178,7 +205,7 @@ is exactly how a work alias ends up pointing at the personal profile.
 browsers list                 # aliases, deviceIds, what each is for (* = default)
 browsers list --json          # machine-readable
 browsers get <alias>          # deviceId only — the one an agent usually wants
-browsers add <alias> [...]    # register or update
+browsers add <alias> [...]    # register or update (--open-profile sets openProfile)
 browsers rm <alias>           # forget
 browsers default [<alias>]    # show or set the default
 browsers sync                 # reconcile vs live JSON on stdin

@@ -62,6 +62,17 @@ connected but UNKNOWN to the registry:
 
 *(Demo names and deviceIds.)*
 
+## Opening pages in a profile from other tools
+
+Each name can also record how to open a URL in that profile, for tools outside Claude in Chrome, such as a terminal shortcut that opens a dev server in your work browser. For Dia it's the profile's name. For Chrome it's the profile folder shown at `chrome://version`:
+
+```bash
+browsers add work-dia --open-profile "Work"
+browsers add work-chrome --open-profile "Profile 3"
+```
+
+The registry only stores this. Opening the page is up to the tool that reads it.
+
 ## What it touches
 
 - **Writes** `~/.claude/browsers.json` (your names, deviceIds and notes).
