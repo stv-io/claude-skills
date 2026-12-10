@@ -1,0 +1,475 @@
+#!/usr/bin/env python3
+"""confluence-comment: review Confluence comments as Markdown files, then post them one at a time.
+
+One file = one comment. Front matter says where it goes; the body is Markdown.
+
+    ---
+    type: inline | reply | footer
+    page: https://<site>.atlassian.net/wiki/spaces/X/pages/123/Title   # inline, footer (URL or id + site)
+    selection: exact rendered page text                                  # inline only
+    match_index: 0                                                       # inline; required when the text occurs more than once
+    parent: https://…?focusedCommentId=456                              # reply (URL or id + site)
+    site: example.atlassian.net                                          # only needed when page/parent are bare ids
+    skipped: reason                                                      # optional: never post this file
+    ---
+    Body in Markdown: paragraphs, ### headings, `code`, **bold**, *em*, [links](url),
+    - bullets, 1. numbers, > quotes, ``` fenced code.
+
+After a post the tool writes `posted_id`, `posted_url` and `posted_at` into the front matter and
+refuses to post the file again.
+
+Commands:
+    list   <page-url>            existing comments on a page (ids, anchors, authors, replies)
+    check  <file|dir>...         dry run: resolve targets, validate anchors/parents, show storage XHTML
+    status <file|dir>...         one line per file: pending / posted / skipped
+    post   <file>                create the comment (one file only, after review)
+    verify <file|dir>...         read posted comments back from Confluence and compare bodies
+
+Credentials, per site, in ~/.config/confluence-comment/sites.json:
+
+    {
+      "default_site": "example.atlassian.net",                  # optional: for bare ids without site:
+      "sites": {
+        "example.atlassian.net": {"env_file": "~/.config/example/credentials",
+                                  "user_var": "CONFLUENCE_USERNAME", "token_var": "CONFLUENCE_API_TOKEN"},
+        "other.atlassian.net":   {"user": "me@example.com", "keychain_service": "confluence-other"}
+      }
+    }
+
+`keychain_service` reads the token with `security find-generic-password -s <service> -a <user> -w`.
+The token is never printed.
+"""
+
+import argparse
+import base64
+import datetime
+import difflib
+import html
+import json
+import os
+import re
+import ssl
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+CONFIG = os.path.expanduser(os.environ.get("CONFLUENCE_COMMENT_CONFIG",
+                                           "~/.config/confluence-comment/sites.json"))
+
+
+def die(msg):
+    sys.exit(f"error: {msg}")
+
+
+# ------------------------------------------------------------------ config / credentials
+
+def load_config():
+    if not os.path.exists(CONFIG):
+        die(f"no config at {CONFIG} (see --help for the format)")
+    with open(CONFIG) as f:
+        return json.load(f)
+
+
+def read_env_file(path):
+    env = {}
+    for line in open(os.path.expanduser(path)):
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        line = re.sub(r"^export\s+", "", line)
+        k, v = line.split("=", 1)
+        env[k.strip()] = v.strip().strip("'\"")
+    return env
+
+
+def credentials(cfg, site):
+    s = cfg.get("sites", {}).get(site)
+    if not s:
+        die(f"site {site} not in {CONFIG}")
+    user, token = s.get("user"), None
+    if "env_file" in s:
+        env = read_env_file(s["env_file"])
+        user = user or env.get(s.get("user_var", "CONFLUENCE_USERNAME"))
+        token = env.get(s.get("token_var", "CONFLUENCE_API_TOKEN"))
+    if "keychain_service" in s:
+        r = subprocess.run(["security", "find-generic-password", "-s", s["keychain_service"],
+                            "-a", user or "", "-w"], capture_output=True, text=True)
+        if r.returncode:
+            die(f"keychain item {s['keychain_service']} for {user} not found")
+        token = r.stdout.strip()
+    if not user or not token:
+        die(f"no user/token for {site}")
+    return user, token
+
+
+class Client:
+    def __init__(self, cfg, site):
+        user, token = credentials(cfg, site)
+        self.site = site
+        self.base = f"https://{site}/wiki"
+        self.auth = "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode()
+        self.ctx = ssl.create_default_context()
+
+    def call(self, method, path, body=None, ok404=False):
+        req = urllib.request.Request(self.base + path, method=method,
+                                     data=json.dumps(body).encode() if body is not None else None)
+        req.add_header("Authorization", self.auth)
+        req.add_header("Accept", "application/json")
+        if body is not None:
+            req.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(req, context=self.ctx) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if ok404 and e.code == 404:
+                return None
+            die(f"{method} {path} → HTTP {e.code}: {e.read().decode(errors='replace')[:600]}")
+        except urllib.error.URLError as e:
+            die(f"{method} {path}: {e.reason}")
+
+
+_clients = {}
+
+
+def client(cfg, site):
+    if site not in _clients:
+        _clients[site] = Client(cfg, site)
+    return _clients[site]
+
+
+# ------------------------------------------------------------------ references
+
+def parse_ref(value, site_default, kind):
+    """Return (site, id) from a Confluence URL or a bare id."""
+    value = str(value).strip()
+    if value.isdigit():
+        if not site_default:
+            die(f"{kind} {value} is a bare id: add `site:` or use a URL")
+        return site_default, value
+    u = urllib.parse.urlparse(value)
+    if not u.netloc:
+        die(f"cannot read {kind} {value!r}")
+    if kind == "parent":
+        q = urllib.parse.parse_qs(u.query)
+        if "focusedCommentId" in q:
+            return u.netloc, q["focusedCommentId"][0]
+        die(f"parent URL needs ?focusedCommentId=…: {value}")
+    m = re.search(r"/pages/(\d+)", u.path) or re.search(r"pageId=(\d+)", u.query)
+    if not m:
+        die(f"no page id in {value}")
+    return u.netloc, m.group(1)
+
+
+# ------------------------------------------------------------------ files
+
+def parse_file(path):
+    text = open(path, encoding="utf-8").read()
+    m = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.S)
+    if not m:
+        die(f"{path}: missing --- front matter ---")
+    meta = {}
+    for line in m.group(1).splitlines():
+        line = re.sub(r"\s+#.*$", "", line).rstrip()
+        if not line.strip():
+            continue
+        k, _, v = line.partition(":")
+        v = v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+            v = v[1:-1]
+        meta[k.strip()] = v
+    return text, meta, m.group(2).strip()
+
+
+def files_from(args):
+    out = []
+    for a in args:
+        if os.path.isdir(a):
+            out += sorted(os.path.join(a, f) for f in os.listdir(a) if f.endswith(".md"))
+        else:
+            out.append(a)
+    return out
+
+
+def mark_posted(path, text, cid, url):
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    new = text.replace("\n---\n", f"\nposted_id: {cid}\nposted_url: {url}\nposted_at: {stamp}\n---\n", 1)
+    open(path, "w", encoding="utf-8").write(new)
+
+
+# ------------------------------------------------------------------ markdown → storage
+
+def inline(s):
+    s = html.escape(s, quote=False)
+    codes = []
+
+    def keep(m):
+        codes.append(m.group(1))
+        return f"\x00{len(codes) - 1}\x00"
+
+    s = re.sub(r"`([^`]+)`", keep, s)
+    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)",
+               lambda m: f'<a href="{html.escape(html.unescape(m.group(2)))}">{m.group(1)}</a>', s)
+    s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<em>\1</em>", s)
+    return re.sub(r"\x00(\d+)\x00", lambda m: f"<code>{codes[int(m.group(1))]}</code>", s)
+
+
+LIST = r"^\s*([-*]|\d+\.)\s+"
+
+
+def to_storage(md):
+    out, lines, i = [], md.splitlines(), 0
+    while i < len(lines):
+        line = lines[i]
+        if not line.strip():
+            i += 1
+        elif line.startswith("```"):
+            i += 1
+            buf = []
+            while i < len(lines) and not lines[i].startswith("```"):
+                buf.append(lines[i])
+                i += 1
+            i += 1
+            out.append("<pre>" + html.escape("\n".join(buf), quote=False) + "</pre>")
+        elif re.match(r"^#{1,6}\s", line):
+            level = min(len(line) - len(line.lstrip("#")), 6)
+            out.append(f"<h{level}>{inline(line.lstrip('#').strip())}</h{level}>")
+            i += 1
+        elif line.startswith(">"):
+            buf = []
+            while i < len(lines) and lines[i].startswith(">"):
+                buf.append(lines[i][1:].lstrip())
+                i += 1
+            out.append("<blockquote>" + to_storage("\n".join(buf)) + "</blockquote>")
+        elif re.match(LIST, line):
+            tag = "ol" if re.match(r"^\s*\d+\.", line) else "ul"
+            items = []
+            while i < len(lines) and lines[i].strip() and not lines[i].startswith(("```", ">", "#")):
+                if re.match(LIST, lines[i]):
+                    items.append(re.sub(LIST, "", lines[i]))
+                else:
+                    items[-1] += " " + lines[i].strip()
+                i += 1
+            out.append(f"<{tag}>" + "".join(f"<li>{inline(x)}</li>" for x in items) + f"</{tag}>")
+        else:
+            buf = []
+            while (i < len(lines) and lines[i].strip() and not lines[i].startswith(("```", ">"))
+                   and not re.match(r"^#{1,6}\s", lines[i]) and not re.match(LIST, lines[i])):
+                buf.append(lines[i].strip())
+                i += 1
+            out.append("<p>" + inline(" ".join(buf)) + "</p>")
+    return "".join(out)
+
+
+def storage_text(storage):
+    storage = re.sub(r"<ac:parameter[^>]*>.*?</ac:parameter>", "", storage, flags=re.S)
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", storage))).strip()
+
+
+def page_plain(storage):
+    """Rendered-ish text of a page: tags dropped without adding spaces (inline marks join words)."""
+    storage = re.sub(r"<ac:parameter[^>]*>.*?</ac:parameter>", "", storage, flags=re.S)
+    storage = re.sub(r"</(p|li|h\d|td|th|tr|pre|blockquote)>|<br\s*/?>", " ", storage)
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", storage)))
+
+
+# ------------------------------------------------------------------ resolve one file
+
+class Plan:
+    pass
+
+
+def resolve(cfg, path):
+    p = Plan()
+    p.path = path
+    p.text, p.meta, p.md = parse_file(path)
+    p.kind = p.meta.get("type")
+    p.storage = to_storage(p.md)
+    site_default = p.meta.get("site") or cfg.get("default_site")
+    if p.kind == "reply":
+        if "parent" not in p.meta:
+            die(f"{path}: reply needs parent:")
+        p.site, pid = parse_ref(p.meta["parent"], site_default, "parent")
+        c = client(cfg, p.site)
+        for k in ("inline", "footer"):
+            parent = c.call("GET", f"/api/v2/{k}-comments/{pid}?body-format=storage", ok404=True)
+            if parent:
+                break
+        else:
+            die(f"{path}: parent comment {pid} not found on {p.site}")
+        if parent.get("parentCommentId"):
+            die(f"{path}: {pid} is itself a reply; reply to its top-level comment "
+                f"{parent['parentCommentId']}")
+        p.page_id = parent.get("pageId") or parent.get("blogPostId")
+        p.endpoint = f"/api/v2/{k}-comments"
+        p.payload = {"parentCommentId": pid}
+        p.target = f"reply to {k} comment {pid}: {storage_text(parent['body']['storage']['value'])[:120]!r}"
+    elif p.kind in ("inline", "footer"):
+        if "page" not in p.meta:
+            die(f"{path}: {p.kind} needs page:")
+        p.site, p.page_id = parse_ref(p.meta["page"], site_default, "page")
+        c = client(cfg, p.site)
+        page = c.call("GET", f"/api/v2/pages/{p.page_id}?body-format=storage")
+        p.payload = {"pageId": p.page_id}
+        if p.kind == "footer":
+            p.endpoint = "/api/v2/footer-comments"
+            p.target = f"footer comment on {page['title']!r}"
+        else:
+            sel = p.meta.get("selection")
+            if not sel:
+                die(f"{path}: inline needs selection:")
+            n = page_plain(page["body"]["storage"]["value"]).count(re.sub(r"\s+", " ", sel))
+            if n == 0:
+                die(f"{path}: selection {sel!r} not found in page text. Pick plain text "
+                    "(no inline code, links or formatting inside it)")
+            if n > 1 and "match_index" not in p.meta:
+                die(f"{path}: selection {sel!r} occurs {n} times; lengthen it or set match_index (0-based)")
+            idx = int(p.meta.get("match_index", 0))
+            if idx >= n:
+                die(f"{path}: match_index {idx} but only {n} match(es)")
+            p.payload["inlineCommentProperties"] = {
+                "textSelection": sel, "textSelectionMatchCount": n, "textSelectionMatchIndex": idx}
+            p.endpoint = "/api/v2/inline-comments"
+            p.target = f"inline on {page['title']!r} at {sel!r} (match {idx + 1} of {n})"
+    else:
+        die(f"{path}: type must be inline, reply or footer")
+    p.payload["body"] = {"representation": "storage", "value": p.storage}
+    return p
+
+
+# ------------------------------------------------------------------ commands
+
+def cmd_list(cfg, a):
+    site, page_id = parse_ref(a.page, a.site or cfg.get("default_site"), "page")
+    c = client(cfg, site)
+    page = c.call("GET", f"/api/v2/pages/{page_id}")
+    print(f"{page['title']}  ({site}, page {page_id})\n")
+    for kind in ("inline", "footer"):
+        res = c.call("GET", f"/api/v2/pages/{page_id}/{kind}-comments?body-format=storage&limit=100")
+        for cm in res.get("results", []):
+            props = cm.get("properties") or {}
+            anchor = props.get("inlineOriginalSelection") or props.get("inline-original-selection") or ""
+            state = cm.get("resolutionStatus", "")
+            print(f"[{kind}] {cm['id']} {state} {cm['version'].get('createdAt', '')[:16]}"
+                  + (f"  on {anchor!r}" if anchor else ""))
+            print("   " + storage_text(cm["body"]["storage"]["value"])[:200])
+            kids = c.call("GET", f"/api/v2/{kind}-comments/{cm['id']}/children?body-format=storage")
+            for r in kids.get("results", []):
+                print(f"   └ {r['id']}: " + storage_text(r["body"]["storage"]["value"])[:160])
+    print("\nReply with `parent: <id>` plus `site:`, or the comment's URL (…?focusedCommentId=<id>).")
+
+
+def cmd_status(cfg, a):
+    for f in files_from(a.paths):
+        _, meta, _ = parse_file(f)
+        if meta.get("posted_id"):
+            state = f"posted   {meta['posted_id']} {meta.get('posted_at', '')}"
+        elif meta.get("skipped"):
+            state = f"skipped  {meta['skipped']}"
+        else:
+            state = "pending"
+        print(f"{os.path.basename(f):40} {meta.get('type', '?'):7} {state}")
+
+
+def cmd_check(cfg, a):
+    bad = 0
+    for f in files_from(a.paths):
+        _, meta, _ = parse_file(f)
+        print(f"=== {f}")
+        if meta.get("posted_id"):
+            print(f"posted already: {meta['posted_id']}\n")
+            continue
+        if meta.get("skipped"):
+            print(f"skipped: {meta['skipped']}\n")
+            continue
+        try:
+            p = resolve(cfg, f)
+        except SystemExit as e:
+            print(e)
+            bad += 1
+            print()
+            continue
+        print(f"OK  {p.site}: {p.target}")
+        if not a.quiet:
+            print(p.storage)
+        print()
+    if bad:
+        sys.exit(f"{bad} file(s) failed the check")
+
+
+def cmd_post(cfg, a):
+    _, meta, _ = parse_file(a.file)
+    if meta.get("posted_id"):
+        die(f"already posted as {meta['posted_id']} at {meta.get('posted_at')}")
+    if meta.get("skipped"):
+        die(f"marked skipped ({meta['skipped']}); remove that line to post it")
+    p = resolve(cfg, a.file)
+    print(f"{p.site}: {p.target}")
+    res = client(cfg, p.site).call("POST", p.endpoint, p.payload)
+    cid = res["id"]
+    webui = res.get("_links", {}).get("webui")
+    url = f"https://{p.site}/wiki{webui}" if webui else \
+        f"https://{p.site}/wiki/pages/viewpage.action?pageId={p.page_id}&focusedCommentId={cid}"
+    mark_posted(a.file, p.text, cid, url)
+    print(f"Posted {cid}: {url}")
+
+
+def cmd_verify(cfg, a):
+    bad = 0
+    for f in files_from(a.paths):
+        _, meta, md = parse_file(f)
+        name = os.path.basename(f)
+        if not meta.get("posted_id"):
+            print(f"{name:40} -- {'skipped' if meta.get('skipped') else 'not posted'}")
+            continue
+        site = (urllib.parse.urlparse(meta.get("posted_url", "")).netloc or meta.get("site")
+                or cfg.get("default_site"))
+        if not site:
+            print(f"{name:40} ?? no posted_url/site to look it up")
+            bad += 1
+            continue
+        c = client(cfg, site)
+        for k in ("inline", "footer"):
+            cm = c.call("GET", f"/api/v2/{k}-comments/{meta['posted_id']}?body-format=storage", ok404=True)
+            if cm:
+                break
+        else:
+            print(f"{name:40} !! {meta['posted_id']} not found on {site}")
+            bad += 1
+            continue
+        live = storage_text(cm["body"]["storage"]["value"])
+        mine = storage_text(to_storage(md))
+        if live == mine:
+            print(f"{name:40} ok  {meta['posted_id']} ({k}, {cm.get('status')})")
+        else:
+            print(f"{name:40} ~~  {meta['posted_id']} differs from the file (edited in Confluence?)")
+            for d in difflib.unified_diff([mine], [live], "file", "confluence", lineterm=""):
+                print("     " + d[:300])
+    if bad:
+        sys.exit(f"{bad} problem(s)")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="confluence-comment", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("list", help="existing comments on a page")
+    s.add_argument("page")
+    s.add_argument("--site")
+    for name, h in (("check", "dry run"), ("status", "pending/posted/skipped"), ("verify", "read back")):
+        s = sub.add_parser(name, help=h)
+        s.add_argument("paths", nargs="+")
+        if name == "check":
+            s.add_argument("-q", "--quiet", action="store_true", help="omit the storage XHTML")
+    s = sub.add_parser("post", help="create the comment for ONE reviewed file")
+    s.add_argument("file")
+    a = ap.parse_args()
+    cfg = load_config()
+    {"list": cmd_list, "check": cmd_check, "status": cmd_status,
+     "post": cmd_post, "verify": cmd_verify}[a.cmd](cfg, a)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,25 @@
+name: confluence-comment
+
+on:
+  pull_request:
+    paths: ['skills/confluence-comment/**', '.github/workflows/confluence-comment.yml']
+  push:
+    branches: [main]
+    paths: ['skills/confluence-comment/**', '.github/workflows/confluence-comment.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.9 is macOS's system Python; the script promises to run there.
+        python: ['3.9', '3.13']
+    defaults: { run: { working-directory: skills/confluence-comment/tests } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --no-project --python ${{ matrix.python }} --with pytest pytest -q
