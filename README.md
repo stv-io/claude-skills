@@ -2,7 +2,7 @@
 
 [![skills.sh](https://skills.sh/b/stv-io/claude-skills)](https://skills.sh/stv-io/claude-skills)
 
-Eleven Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR before anyone else sees it, and the chores around them. MIT licensed.
+Twelve Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, and the chores around them. MIT licensed.
 
 ## Skills
 
@@ -16,11 +16,12 @@ Eleven Claude Code skills I use every day: a live status page for long agent run
 | [md-toc](skills/md-toc) | Long Markdown documents get a TL;DR, a summary and a table of contents whose links work, on GitHub and in viewers that don't make heading ids (mdserve). Every in-page link is checked. | any | Python 3; `gh` for the optional GitHub check | rewrites the Markdown file you point it at |
 | [docs-sweep](skills/docs-sweep) | Before a change becomes a PR, Claude sweeps the whole repo's docs for everything the change made stale, not only the lines the diff touched. A script finds removed values still mentioned, paths that no longer exist, broken links, and counts or versions in prose that disagree with the repo. | any | Python 3, git | nothing by itself; Claude edits the docs it finds stale |
 | [pre-pr-review](skills/pre-pr-review) | Before a change request goes to a shared repo, you review its description and every changed file together in crit, and Claude revises until you approve. **Runs only when you invoke it.** | any | Python 3, git, [crit](https://crit.md) | writes a draft to `.git/pre-pr-review/`; crit serves 127.0.0.1 |
+| [confluence-comment](skills/confluence-comment) | Comments on someone's Confluence page notify people as soon as they're posted. Claude drafts each one as a Markdown file, you review them one at a time in crit, then you post each approved one yourself with one command and Claude checks that it arrived as written. **Claude never posts.** | any | Python 3, [crit](https://crit.md), an Atlassian API token per site | calls your Confluence sites' REST API (`post` creates a comment, the rest only read); writes the posted id into each comment file |
 | [browser-select](skills/browser-select) | With several browsers connected to Claude in Chrome, Claude asks which one instead of acting in the wrong account. | any | [Claude in Chrome](https://claude.com/chrome) in 2+ browsers, Python 3 | writes `~/.claude/browsers.json` |
 | [whats-up](skills/whats-up) | You come back to a long session and have lost the thread. Claude answers what it's about, where it stands, what's next and what it needs from you, checked against git rather than memory. | any | git; `gh` optional | nothing (read-only) |
 | [wrap-up](skills/wrap-up) | A clean stop before `/exit`: uncommitted and unpushed work settled with you, checks run, loose ends and next steps listed, a summary left in the chat. **Discards only after you type `discard`.** | any | git; `gh` optional | commits you approve; nothing pushed unasked |
 
-None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API, and whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed.
+None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; and confluence-comment, which calls the REST API of the Confluence sites you configure.
 
 ## Install (30 seconds)
 
@@ -34,7 +35,7 @@ It asks which skills and which agents to install for. Without `-g` they go into 
 npx skills add stv-io/claude-skills --skill session-export -g
 ```
 
-Two skills need a minute of setup after installing: [claude-usage](skills/claude-usage#set-up-the-status-line-hook-once) (a status-line hook) and [browser-select](skills/browser-select#set-up-name-your-browsers-once) (name your browsers). Each skill's README lists what it needs, with install and check commands.
+Three skills need a minute of setup after installing: [claude-usage](skills/claude-usage#set-up-the-status-line-hook-once) (a status-line hook), [browser-select](skills/browser-select#set-up-name-your-browsers-once) (name your browsers) and [confluence-comment](skills/confluence-comment#set-up-a-site) (a token per Confluence site). Each skill's README lists what it needs, with install and check commands.
 
 ## Update or remove
 
@@ -104,13 +105,17 @@ Before a branch becomes a PR, Claude lists what the change changed (names, numbe
 
 You run `/pre-pr-review` before opening a PR or MR. Claude drafts the description from the repo's template and opens one crit session: the description first, then each changed file as a diff against the base, uncommitted edits included. You comment, Claude edits the text or the code and replies in crit, round after round, until you finish one with no comments. Then you get the exact `gh`, `glab` or `bkt` command with the approved text as the body. Claude never starts it on its own, so personal repos are untouched. [Read more →](skills/pre-pr-review)
 
+### confluence-comment
+
+One Markdown file per comment, with a few lines on top saying where it goes: an inline comment anchored on page text, a reply, or a page-level comment, on any Atlassian Cloud site you've configured. A dry run checks every file first: the page and parent exist, the anchor occurs exactly once, the Markdown converts. You review the files one at a time in crit, Claude revises until you approve, and you post each one with `! confluence-comment post <file>`. The file then records the comment's id and link, so it can't be posted twice, and `verify` reads every comment back from Confluence. A deny rule in your settings can make sure Claude never runs `post` itself. [Read more →](skills/confluence-comment)
+
 ## Hacking on these
 
 To edit the skills and have changes take effect immediately, clone the repo and symlink the folders instead of installing copies:
 
 ```bash
 git clone https://github.com/stv-io/claude-skills.git ~/code/claude-skills
-for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style md-toc docs-sweep pre-pr-review whats-up wrap-up; do
+for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up; do
   ln -s ~/code/claude-skills/skills/$s ~/.claude/skills/$s
 done
 # Optional: put the CLIs on your PATH
@@ -121,11 +126,12 @@ ln -s ~/code/claude-skills/skills/session-export/bin/session-export     ~/.local
 ln -s ~/code/claude-skills/skills/md-toc/bin/md-toc                     ~/.local/bin/md-toc
 ln -s ~/code/claude-skills/skills/docs-sweep/bin/docs-sweep             ~/.local/bin/docs-sweep
 ln -s ~/code/claude-skills/skills/pre-pr-review/bin/pre-pr-review     ~/.local/bin/pre-pr-review
+ln -s ~/code/claude-skills/skills/confluence-comment/bin/confluence-comment ~/.local/bin/confluence-comment
 ```
 
 Don't run `npx skills add` over these symlinks: it replaces them with copies without asking.
 
-tracker-page, md-toc, docs-sweep and pre-pr-review have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests) and [pre-pr-review's README](skills/pre-pr-review/README.md#tests).
+tracker-page, md-toc, docs-sweep, pre-pr-review and confluence-comment have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests) and [confluence-comment's README](skills/confluence-comment/README.md#tests).
 
 ## License
 
