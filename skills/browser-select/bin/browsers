@@ -15,6 +15,13 @@ deviceIds are only visible while that browser is connected, so binding an alias
 is a live step: connect the browser, have Claude call list_connected_browsers,
 then `browsers add`.
 
+Each entry can also carry an "openProfile": how to open a URL in that profile
+from outside the browser, for launchers such as a terminal's "open dev server"
+menu. For Dia it is the profile's name as Dia shows it ("myops.co.il"), used
+through Dia's AppleScript. For Chrome it is the profile folder from
+chrome://version, "Profile Path", last part ("Default", "Profile 3"), used as
+--profile-directory. This file only stores it; it never opens anything.
+
 A deviceId is not guaranteed forever: re-authenticating the extension, or
 reinstalling it, can mint a new one. So never trust a stored id blindly — pipe
 the live listing through `browsers sync` to see which aliases are actually
@@ -116,8 +123,13 @@ def cmd_list(args):
         mark = "*" if e["alias"] == data["default"] else " "
         dev = e.get("deviceId") or "(unbound — connect it and run `browsers add`)"
         line = f"{mark} {e['alias']:<{width}}  {dev}"
+        opens = e.get("openProfile")
         notes = "; ".join(
-            filter(None, [e.get("app"), e.get("profile"), e.get("notes")])
+            filter(None, [
+                e.get("app"), e.get("profile"),
+                f'opens profile "{opens}"' if opens else None,
+                e.get("notes"),
+            ])
         )
         if notes:
             line += f"\n  {'':<{width}}  {notes}"
@@ -151,6 +163,11 @@ def cmd_add(args):
         val = getattr(args, field)
         if val is not None:
             entry[field] = val
+    if args.open_profile is not None:
+        if args.open_profile:
+            entry["openProfile"] = args.open_profile
+        else:
+            entry.pop("openProfile", None)
     entry.setdefault("deviceId", None)
     if args.device_id:
         entry["boundAt"] = datetime.date.today().isoformat()
@@ -292,6 +309,12 @@ def main():
     s.add_argument("--app", help="Chrome, Dia, Arc, ...")
     s.add_argument("--profile", help="work, personal, ...")
     s.add_argument("--notes", help="what this browser is logged into / used for")
+    s.add_argument(
+        "--open-profile",
+        metavar="PROFILE",
+        help="how to open URLs in this profile: Dia's profile name, or Chrome's "
+        "profile folder from chrome://version (\"Profile 3\"); \"\" clears it",
+    )
     s.set_defaults(func=cmd_add)
 
     s = sub.add_parser("rm", help="forget an alias")
