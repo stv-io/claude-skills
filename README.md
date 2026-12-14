@@ -2,7 +2,7 @@
 
 [![skills.sh](https://skills.sh/b/stv-io/claude-skills)](https://skills.sh/stv-io/claude-skills)
 
-Twelve Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, and the chores around them. MIT licensed.
+Thirteen Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, and the chores around them. MIT licensed.
 
 ## Skills
 
@@ -12,7 +12,8 @@ Twelve Claude Code skills I use every day: a live status page for long agent run
 | [mac-disk-cleanup](skills/mac-disk-cleanup) | A full disk, cleaned one approved and measured step at a time. **Deletes files after you approve each step.** | **macOS only** | Python 3, [dust](https://github.com/bootandy/dust), tracker-page | writes `~/disk-cleanup-tracker/`; deletes what you approve |
 | [session-export](skills/session-export) | Share a Claude Code session as clean Markdown, not a terminal dump. Credential masking is best-effort. | any | Python 3 | reads your session transcripts; writes the file you name |
 | [claude-usage](skills/claude-usage) | Claude checks your 5-hour and weekly plan usage before starting something expensive. **Needs a one-line status-line hook.** | macOS, Linux | bash, jq 1.6+ | writes `~/.claude/usage-cache.json` |
-| [diagram-style](skills/diagram-style) | Diagrams Claude draws look like one consistent set instead of a different sketch each time: colour by role, one font, title as the conclusion. | any | Python 3; an [Excalidraw canvas](https://github.com/yctimlin/mcp_excalidraw) to draw on | writes the figures you ask for |
+| [diagram-style](skills/diagram-style) | Diagrams Claude draws look like one consistent set instead of a different sketch each time: colour by role, one font, title as the conclusion. | any | Python 3; an [Excalidraw canvas](https://github.com/yctimlin/mcp_excalidraw) or [draw.io desktop](https://www.drawio.com) (via drawio-diagrams) | writes the figures you ask for |
+| [drawio-diagrams](skills/drawio-diagrams) | Editable draw.io diagrams with no canvas server: Claude writes a short script, exports a PNG with the draw.io CLI and checks it. Official AWS and GCP icons, AWS's own subnet colours, the diagram-style look. | macOS, Linux | Python 3, [draw.io desktop](https://www.drawio.com) (or Docker), diagram-style | writes the figures you ask for |
 | [md-toc](skills/md-toc) | Long Markdown documents get a TL;DR, a summary and a table of contents whose links work, on GitHub and in viewers that don't make heading ids (mdserve). Every in-page link is checked. | any | Python 3; `gh` for the optional GitHub check | rewrites the Markdown file you point it at |
 | [docs-sweep](skills/docs-sweep) | Before a change becomes a PR, Claude sweeps the whole repo's docs for everything the change made stale, not only the lines the diff touched. A script finds removed values still mentioned, paths that no longer exist, broken links, and counts or versions in prose that disagree with the repo. | any | Python 3, git | nothing by itself; Claude edits the docs it finds stale |
 | [pre-pr-review](skills/pre-pr-review) | Before a change request goes to a shared repo, you review its description and every changed file together in crit, and Claude revises until you approve. **Runs only when you invoke it.** | any | Python 3, git, [crit](https://crit.md) | writes a draft to `.git/pre-pr-review/`; crit serves 127.0.0.1 |
@@ -77,7 +78,13 @@ Your status line saves the plan's rate limits to a cache; the skill reads it, so
 
 <img alt="diagram-style reference figure: colour by role, one font, a legend and a title that states the conclusion." src="skills/diagram-style/reference.png">
 
-One house style for architecture diagrams on an Excalidraw canvas: colour by role (open-color palette), Helvetica sizes, zone, card, chip and arrow rules, a title that states the conclusion, and a checklist before a figure is done. Every value is in `tokens.json`; `reference.py` draws a figure from them. The diagrams in this repo are drawn with it. [Read more →](skills/diagram-style)
+One house style for architecture diagrams, in Excalidraw or draw.io: colour by role (open-color palette), Helvetica sizes, zone, card, chip and arrow rules, a title that states the conclusion, and a checklist before a figure is done. Every value is in `tokens.json`; `reference.py` draws a figure from them. The diagrams in this repo are drawn with it. [Read more →](skills/diagram-style)
+
+### drawio-diagrams
+
+<img alt="AWS 3-tier web app in draw.io: official AWS group shapes, house-style cards and role-coloured arrows." src="skills/diagram-style/ports/drawio/examples/aws-3tier.png">
+
+The same house style in draw.io, without the Excalidraw canvas server or an MCP. A Python script writes the `.drawio` (uncompressed XML, diffs in Git), the draw.io CLI exports it, and Claude checks the PNG. AWS uses draw.io's built-in icons and AWS's own subnet colours; GCP embeds the official icons. [Read more →](skills/drawio-diagrams)
 
 ### browser-select
 

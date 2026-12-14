@@ -23,6 +23,7 @@ npx skills add stv-io/claude-skills --skill diagram-style -g
 
 - **Python 3** for `reference.py` (standard library only).
 - **An Excalidraw canvas** to draw on: [mcp_excalidraw](https://github.com/yctimlin/mcp_excalidraw) gives Claude a live canvas and an `export_to_image` tool. Without it, Claude can still write `.excalidraw` files you open at [excalidraw.com](https://excalidraw.com).
+- **Or draw.io instead:** the [drawio-diagrams](../drawio-diagrams) skill and draw.io desktop. `ports/drawio` turns the same `tokens.json` into draw.io styles, so figures from either tool match.
 - Optional: skills that place official AWS or GCP icons. This style leaves icons to them.
 
 ## Use it

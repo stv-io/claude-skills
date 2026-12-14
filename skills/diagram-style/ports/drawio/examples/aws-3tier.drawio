@@ -1,0 +1,413 @@
+<mxfile host="Electron" version="29.6.1">
+  <diagram name="3-tier web app" id="diagram-1">
+    <mxGraphModel dx="1200" dy="800" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1600" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="3-tier web app on AWS (eu-west-1)" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=28;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="525.44" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Only the ALB and the NAT Gateways sit in public subnets; app and data tiers are private, mirrored across two Availability Zones in VPC 10.0.0.0/16." style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=16;fontColor=#495057;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="84" width="1325.12" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-0" value="" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#7AA116;fillColor=#F2F6E8;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="130" width="28" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-0-t" value="Public subnet" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="78" y="131" width="109.92" height="17.5" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-1" value="" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#00A4A6;fillColor=#E6F6F7;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="197" y="130" width="28" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-1-t" value="Private subnet" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="235" y="131" width="117.76" height="17.5" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-2" value="" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#868e96;fillColor=#f1f3f5;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="361" y="130" width="28" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-2-t" value="Outside scope" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="399" y="131" width="109.92" height="17.5" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-3" value="" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=1;dashPattern=8 6;fixDash=1;container=0;pointerEvents=0;collapsible=0;recursiveResize=0;strokeColor=#868e96;strokeWidth=1;fillColor=none;align=left;verticalAlign=top;spacingLeft=24;spacingTop=18;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="518" y="130" width="28" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-3-t" value="Grouping, not a boundary" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="556" y="131" width="196.16" height="17.5" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1e1e1e;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="752" y="140" as="sourcePoint" />
+            <mxPoint x="808" y="140" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-4-t" value="Request / data flow" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="820" y="131" width="156.96" height="17.5" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1e1e1e;strokeWidth=2;dashed=1;dashPattern=2 4;fixDash=1;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="981" y="140" as="sourcePoint" />
+            <mxPoint x="1037" y="140" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-5-t" value="Supporting call (secrets, logs)" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="1049" y="131" width="251.04" height="17.5" as="geometry" />
+        </mxCell>
+        <mxCell id="aws-cloud" value="" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_aws_cloud;html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=0;strokeColor=#1e1e1e;fillColor=#f8f9fa;strokeWidth=2;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#1e1e1e;fontStyle=0;spacingLeft=34;spacingTop=1;" vertex="1" parent="1">
+          <mxGeometry x="270" y="190" width="2060" height="1250" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-services" value="" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=1;dashPattern=8 6;fixDash=1;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;strokeColor=#868e96;strokeWidth=1;fillColor=none;align=left;verticalAlign=top;spacingLeft=24;spacingTop=18;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;" vertex="1" parent="aws-cloud">
+          <mxGeometry x="20" y="60" width="280" height="740" as="geometry" />
+        </mxCell>
+        <mxCell id="region" value="" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_region;html=1;whiteSpace=wrap;container=0;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=1;dashPattern=8 6;fixDash=1;strokeColor=#1971c2;fillColor=#ffffff;strokeWidth=2;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#1971c2;fontStyle=0;spacingLeft=34;spacingTop=1;" vertex="1" parent="aws-cloud">
+          <mxGeometry x="330" y="40" width="1700" height="1180" as="geometry" />
+        </mxCell>
+        <mxCell id="vpc" value="" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_vpc2;html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=0;strokeColor=#8C4FFF;fillColor=#ffffff;strokeWidth=2;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#8C4FFF;fontStyle=0;spacingLeft=34;spacingTop=1;" vertex="1" parent="aws-cloud">
+          <mxGeometry x="490" y="100" width="1190" height="1090" as="geometry" />
+        </mxCell>
+        <mxCell id="az-a" value="" style="html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=1;dashPattern=8 6;fixDash=1;strokeColor=#868e96;fillColor=none;strokeWidth=1;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;rounded=1;absoluteArcSize=1;arcSize=20;spacingLeft=24;spacingTop=18;" vertex="1" parent="vpc">
+          <mxGeometry x="140" y="90" width="500" height="970" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-public-a" value="" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_public_subnet;html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=0;strokeColor=#7AA116;fillColor=#F2F6E8;strokeWidth=2;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#7AA116;fontStyle=0;spacingLeft=34;spacingTop=1;" vertex="1" parent="az-a">
+          <mxGeometry x="24" y="50" width="452" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-app-a" value="" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_private_subnet;html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=0;strokeColor=#00A4A6;fillColor=#E6F6F7;strokeWidth=2;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#00A4A6;fontStyle=0;spacingLeft=34;spacingTop=1;" vertex="1" parent="az-a">
+          <mxGeometry x="24" y="380" width="452" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-data-a" value="" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_private_subnet;html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=0;strokeColor=#00A4A6;fillColor=#E6F6F7;strokeWidth=2;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#00A4A6;fontStyle=0;spacingLeft=34;spacingTop=1;" vertex="1" parent="az-a">
+          <mxGeometry x="24" y="710" width="452" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="az-b" value="" style="html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=1;dashPattern=8 6;fixDash=1;strokeColor=#868e96;fillColor=none;strokeWidth=1;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;rounded=1;absoluteArcSize=1;arcSize=20;spacingLeft=24;spacingTop=18;" vertex="1" parent="vpc">
+          <mxGeometry x="660" y="90" width="500" height="970" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-public-b" value="" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_public_subnet;html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=0;strokeColor=#7AA116;fillColor=#F2F6E8;strokeWidth=2;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#7AA116;fontStyle=0;spacingLeft=34;spacingTop=1;" vertex="1" parent="az-b">
+          <mxGeometry x="24" y="50" width="452" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-app-b" value="" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_private_subnet;html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=0;strokeColor=#00A4A6;fillColor=#E6F6F7;strokeWidth=2;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#00A4A6;fontStyle=0;spacingLeft=34;spacingTop=1;" vertex="1" parent="az-b">
+          <mxGeometry x="24" y="380" width="452" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-data-b" value="" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_private_subnet;html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=0;strokeColor=#00A4A6;fillColor=#E6F6F7;strokeWidth=2;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#00A4A6;fontStyle=0;spacingLeft=34;spacingTop=1;" vertex="1" parent="az-b">
+          <mxGeometry x="24" y="710" width="452" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="regional-services" value="" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=1;dashPattern=8 6;fixDash=1;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;strokeColor=#868e96;strokeWidth=1;fillColor=none;align=left;verticalAlign=top;spacingLeft=24;spacingTop=18;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;" vertex="1" parent="aws-cloud">
+          <mxGeometry x="1720" y="570" width="280" height="340" as="geometry" />
+        </mxCell>
+        <mxCell id="users-grp" value="" style="group;" vertex="1" parent="1" connectable="0">
+          <mxGeometry x="40" y="600" width="170" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="users" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Users&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Internet clients&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#868e96;fillColor=#f1f3f5;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="users-grp">
+          <mxGeometry x="0" y="0" width="170" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="users-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;pointerEvents=1;strokeColor=none;gradientColor=none;fillColor=#232F3E;shape=mxgraph.aws4.users;fontFamily=Helvetica;" vertex="1" parent="users-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="route53-grp" value="" style="group;" vertex="1" parent="edge-services" connectable="0">
+          <mxGeometry x="20" y="80" width="240" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="route53" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Route 53&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;DNS: app.example.com&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="route53-grp">
+          <mxGeometry x="0" y="0" width="240" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="route53-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#8C4FFF;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.route_53;fontFamily=Helvetica;" vertex="1" parent="route53-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="cloudfront-grp" value="" style="group;" vertex="1" parent="edge-services" connectable="0">
+          <mxGeometry x="20" y="338" width="240" height="118" as="geometry" />
+        </mxCell>
+        <mxCell id="cloudfront" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;CloudFront&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;CDN, TLS at the edge&lt;/div&gt;&lt;div style=&quot;margin-top:0px;padding-left:24px;height:24px;line-height:24px;font-size:15px;color:#495057;white-space:nowrap;&quot;&gt;AWS WAF attached&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="cloudfront-grp">
+          <mxGeometry x="0" y="0" width="240" height="118" as="geometry" />
+        </mxCell>
+        <mxCell id="cloudfront-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#8C4FFF;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudfront;fontFamily=Helvetica;" vertex="1" parent="cloudfront-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="cloudfront-icon2" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#DD344C;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.waf;fontFamily=Helvetica;" vertex="1" parent="cloudfront-grp">
+          <mxGeometry x="16" y="85" width="18" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="s3-grp" value="" style="group;" vertex="1" parent="edge-services" connectable="0">
+          <mxGeometry x="20" y="600" width="240" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Amazon S3&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Static assets bucket&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="s3-grp">
+          <mxGeometry x="0" y="0" width="240" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="s3-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#3F8624;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;fontFamily=Helvetica;" vertex="1" parent="s3-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="igw-grp" value="" style="group;" vertex="1" parent="aws-cloud" connectable="0">
+          <mxGeometry x="375" y="422" width="230" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="igw" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Internet Gateway&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="igw-grp">
+          <mxGeometry x="0" y="0" width="230" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="igw-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;pointerEvents=1;strokeColor=none;gradientColor=none;fillColor=#8C4FFF;shape=mxgraph.aws4.internet_gateway;fontFamily=Helvetica;" vertex="1" parent="igw-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="nat-a-grp" value="" style="group;" vertex="1" parent="subnet-public-a" connectable="0">
+          <mxGeometry x="20" y="50" width="210" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="nat-a" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;NAT Gateway&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;egress for 1a&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="nat-a-grp">
+          <mxGeometry x="0" y="0" width="210" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="nat-a-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;pointerEvents=1;strokeColor=none;gradientColor=none;fillColor=#8C4FFF;shape=mxgraph.aws4.nat_gateway;fontFamily=Helvetica;" vertex="1" parent="nat-a-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="nat-b-grp" value="" style="group;" vertex="1" parent="subnet-public-b" connectable="0">
+          <mxGeometry x="222" y="50" width="210" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="nat-b" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;NAT Gateway&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;egress for 1b&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="nat-b-grp">
+          <mxGeometry x="0" y="0" width="210" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="nat-b-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;pointerEvents=1;strokeColor=none;gradientColor=none;fillColor=#8C4FFF;shape=mxgraph.aws4.nat_gateway;fontFamily=Helvetica;" vertex="1" parent="nat-b-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="alb-grp" value="" style="group;" vertex="1" parent="vpc" connectable="0">
+          <mxGeometry x="320" y="310" width="560" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="alb" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Application Load Balancer&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Spans both public subnets&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="alb-grp">
+          <mxGeometry x="0" y="0" width="560" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="alb-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;pointerEvents=1;strokeColor=none;gradientColor=none;fillColor=#8C4FFF;shape=mxgraph.aws4.application_load_balancer;fontFamily=Helvetica;" vertex="1" parent="alb-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="asg" value="" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_auto_scaling_group;html=1;whiteSpace=wrap;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;dashed=1;dashPattern=8 6;fixDash=1;strokeColor=#868e96;fillColor=none;strokeWidth=2;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;spacingLeft=34;spacingTop=1;" vertex="1" parent="vpc">
+          <mxGeometry x="240" y="510" width="870" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="ec2-a-grp" value="" style="group;" vertex="1" parent="subnet-app-a" connectable="0">
+          <mxGeometry x="106" y="110" width="260" height="118" as="geometry" />
+        </mxCell>
+        <mxCell id="ec2-a" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Amazon EC2&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;App instances&lt;/div&gt;&lt;div style=&quot;margin-top:0px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#495057;white-space:nowrap;&quot;&gt;in eu-west-1a&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="ec2-a-grp">
+          <mxGeometry x="0" y="0" width="260" height="118" as="geometry" />
+        </mxCell>
+        <mxCell id="ec2-a-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#ED7100;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ec2;fontFamily=Helvetica;" vertex="1" parent="ec2-a-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="ec2-b-grp" value="" style="group;" vertex="1" parent="subnet-app-b" connectable="0">
+          <mxGeometry x="26" y="110" width="260" height="118" as="geometry" />
+        </mxCell>
+        <mxCell id="ec2-b" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Amazon EC2&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;App instances&lt;/div&gt;&lt;div style=&quot;margin-top:0px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#495057;white-space:nowrap;&quot;&gt;in eu-west-1b&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="ec2-b-grp">
+          <mxGeometry x="0" y="0" width="260" height="118" as="geometry" />
+        </mxCell>
+        <mxCell id="ec2-b-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#ED7100;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ec2;fontFamily=Helvetica;" vertex="1" parent="ec2-b-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="cache-a-grp" value="" style="group;" vertex="1" parent="subnet-data-a" connectable="0">
+          <mxGeometry x="20" y="70" width="190" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="cache-a" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;ElastiCache&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Redis node&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="cache-a-grp">
+          <mxGeometry x="0" y="0" width="190" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="cache-a-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#C925D1;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.elasticache;fontFamily=Helvetica;" vertex="1" parent="cache-a-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="aurora-a-grp" value="" style="group;" vertex="1" parent="subnet-data-a" connectable="0">
+          <mxGeometry x="250" y="70" width="182" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="aurora-a" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Aurora&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;RDS primary&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="aurora-a-grp">
+          <mxGeometry x="0" y="0" width="182" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="aurora-a-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#C925D1;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.aurora;fontFamily=Helvetica;" vertex="1" parent="aurora-a-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="aurora-b-grp" value="" style="group;" vertex="1" parent="subnet-data-b" connectable="0">
+          <mxGeometry x="20" y="70" width="172" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="aurora-b" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Aurora&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Read replica&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="aurora-b-grp">
+          <mxGeometry x="0" y="0" width="172" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="aurora-b-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#C925D1;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.aurora;fontFamily=Helvetica;" vertex="1" parent="aurora-b-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="cache-b-grp" value="" style="group;" vertex="1" parent="subnet-data-b" connectable="0">
+          <mxGeometry x="232" y="70" width="190" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="cache-b" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;ElastiCache&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Redis node&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="cache-b-grp">
+          <mxGeometry x="0" y="0" width="190" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="cache-b-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#C925D1;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.elasticache;fontFamily=Helvetica;" vertex="1" parent="cache-b-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="secrets-grp" value="" style="group;" vertex="1" parent="regional-services" connectable="0">
+          <mxGeometry x="20" y="60" width="240" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="secrets" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Secrets Manager&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;DB credentials&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="secrets-grp">
+          <mxGeometry x="0" y="0" width="240" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="secrets-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#DD344C;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.secrets_manager;fontFamily=Helvetica;" vertex="1" parent="secrets-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="cloudwatch-grp" value="" style="group;" vertex="1" parent="regional-services" connectable="0">
+          <mxGeometry x="20" y="200" width="240" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="cloudwatch" value="&lt;div style=&quot;padding-left:40px;height:32px;line-height:32px;font-size:18px;color:#1e1e1e;white-space:nowrap;&quot;&gt;CloudWatch&lt;/div&gt;&lt;div style=&quot;margin-top:8px;padding-left:0px;height:24px;line-height:24px;font-size:15px;color:#1e1e1e;white-space:nowrap;&quot;&gt;Logs and metrics&lt;/div&gt;" style="html=1;whiteSpace=wrap;sketch=0;glass=0;shadow=0;rounded=1;absoluteArcSize=1;arcSize=20;dashed=0;strokeColor=#1e1e1e;fillColor=#ffffff;strokeWidth=1;align=left;verticalAlign=top;overflow=hidden;spacingLeft=16;spacingTop=14;spacingRight=8;fontFamily=Helvetica;fontSize=15;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="cloudwatch-grp">
+          <mxGeometry x="0" y="0" width="240" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="cloudwatch-icon" value="" style="sketch=0;outlineConnect=0;dashed=0;html=1;aspect=fixed;strokeColor=#ffffff;fillColor=#E7157B;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch_2;fontFamily=Helvetica;" vertex="1" parent="cloudwatch-grp">
+          <mxGeometry x="14" y="14" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="e-users-dns" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#868e96;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="users" target="route53">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-users-dns-label" value="DNS lookup" style="edgeLabel;html=1;resizable=0;points=[];labelBackgroundColor=none;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" connectable="0" parent="e-users-dns">
+          <mxGeometry x="-0.4" relative="1" as="geometry">
+            <mxPoint x="8" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-users-cf" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#868e96;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="users" target="cloudfront">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-users-cf-label" value="HTTPS" style="edgeLabel;html=1;resizable=0;points=[];labelBackgroundColor=none;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" connectable="0" parent="e-users-cf">
+          <mxGeometry x="0" relative="1" as="geometry">
+            <mxPoint x="-46" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-cf-s3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1971c2;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cloudfront" target="s3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-cf-s3-label" value="static, via OAC" style="edgeLabel;html=1;resizable=0;points=[];labelBackgroundColor=none;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" connectable="0" parent="e-cf-s3">
+          <mxGeometry x="0" relative="1" as="geometry">
+            <mxPoint x="8" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-cf-igw" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1971c2;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cloudfront" target="igw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-igw-alb" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1971c2;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="igw" target="alb">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-igw-alb-label" value="dynamic requests" style="edgeLabel;html=1;resizable=0;points=[];labelBackgroundColor=none;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" connectable="0" parent="e-igw-alb">
+          <mxGeometry x="0" relative="1" as="geometry">
+            <mxPoint x="-45" y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-alb-ec2a" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1971c2;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.089;exitY=1;exitDx=0;exitDy=0;entryX=0.385;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="alb" target="ec2-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-alb-ec2a-label" value="HTTP :8080" style="edgeLabel;html=1;resizable=0;points=[];labelBackgroundColor=none;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" connectable="0" parent="e-alb-ec2a">
+          <mxGeometry x="-0.48" relative="1" as="geometry">
+            <mxPoint x="8" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-alb-ec2b" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1971c2;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.929;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="alb" target="ec2-b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ec2a-cache" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#2f9e44;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.115;exitY=1;exitDx=0;exitDy=0;entryX=0.611;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="ec2-a" target="cache-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ec2a-cache-label" value=":6379" style="edgeLabel;html=1;resizable=0;points=[];labelBackgroundColor=none;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" connectable="0" parent="e-ec2a-cache">
+          <mxGeometry x="-0.05" relative="1" as="geometry">
+            <mxPoint x="8" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ec2a-aurora" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#2f9e44;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.808;exitY=1;exitDx=0;exitDy=0;entryX=0.363;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="ec2-a" target="aurora-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ec2a-aurora-label" value="SQL :5432" style="edgeLabel;html=1;resizable=0;points=[];labelBackgroundColor=none;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" connectable="0" parent="e-ec2a-aurora">
+          <mxGeometry x="-0.05" relative="1" as="geometry">
+            <mxPoint x="8" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ec2b-aurora" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#2f9e44;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.269;exitY=1;exitDx=0;exitDy=0;entryX=0.442;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="ec2-b" target="aurora-b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ec2b-cache" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#2f9e44;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.885;exitY=1;exitDx=0;exitDy=0;entryX=0.126;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="ec2-b" target="cache-b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-replication" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#2f9e44;strokeWidth=1;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="aurora-a" target="aurora-b">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1265" y="1280" />
+              <mxPoint x="1550" y="1280" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-replication-label" value="replication" style="edgeLabel;html=1;resizable=0;points=[];labelBackgroundColor=none;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" connectable="0" parent="e-replication">
+          <mxGeometry x="-0.62" relative="1" as="geometry">
+            <mxPoint x="0" y="12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ec2a-nat" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#2f9e44;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.115;exitY=0;exitDx=0;exitDy=0;entryX=0.552;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="ec2-a" target="nat-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ec2a-nat-label" value="outbound" style="edgeLabel;html=1;resizable=0;points=[];labelBackgroundColor=none;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;" vertex="1" connectable="0" parent="e-ec2a-nat">
+          <mxGeometry x="-0.12" relative="1" as="geometry">
+            <mxPoint x="-70" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ec2b-nat" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#2f9e44;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.686;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="ec2-b" target="nat-b">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1810" y="929" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-nata-igw" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1971c2;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.87;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="nat-a" target="igw">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="845" y="527" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-natb-igw" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1971c2;strokeWidth=2;dashed=0;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.739;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="nat-b" target="igw">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1771" y="345" />
+              <mxPoint x="815" y="345" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-asg-secrets" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#2f9e44;strokeWidth=1;dashed=1;dashPattern=2 4;fixDash=1;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=1;exitY=0.305;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="asg" target="secrets">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-asg-cw" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#2f9e44;strokeWidth=1;dashed=1;dashPattern=2 4;fixDash=1;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;fontColor=#495057;fontStyle=0;exitX=1;exitY=0.941;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="asg" target="cloudwatch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="takeaway" value="Nothing in the app or data subnets is reachable from the internet: inbound traffic enters only through CloudFront and the ALB, outbound leaves only through the NAT Gateways." style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=15;fontColor=#495057;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1480" width="1461.2" height="18.75" as="geometry" />
+        </mxCell>
+        <mxCell id="provenance" value="Illustrative: no live infrastructure. Generated by examples/aws-3tier.py with the diagram-style draw.io port." style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=13;fontColor=#495057;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1510" width="801.52" height="16.25" as="geometry" />
+        </mxCell>
+        <mxCell id="titles" value="Zone titles" parent="0" />
+        <mxCell id="aws-cloud-title" value="AWS Cloud" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#f8f9fa;fontFamily=Helvetica;fontSize=18;fontColor=#1e1e1e;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="300" y="194" width="95.86" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-services-title" value="Global / edge" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#f8f9fa;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="310" y="270" width="134.02" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="region-title" value="Region eu-west-1" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#ffffff;fontFamily=Helvetica;fontSize=18;fontColor=#1971c2;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="630" y="234" width="162.64" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="vpc-title" value="VPC 10.0.0.0/16" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#ffffff;fontFamily=Helvetica;fontSize=18;fontColor=#8C4FFF;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="790" y="294" width="153.1" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="az-a-title" value="Availability Zone eu-west-1a" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#ffffff;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="920" y="400" width="277.12" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-public-a-title" value="Public subnet 10.0.0.0/24" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#F2F6E8;fontFamily=Helvetica;fontSize=18;fontColor=#7AA116;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="954" y="434" width="248.5" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-app-a-title" value="Private app subnet 10.0.10.0/24" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#E6F6F7;fontFamily=Helvetica;fontSize=18;fontColor=#00A4A6;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="954" y="764" width="305.74" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-data-a-title" value="Private data subnet 10.0.20.0/24" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#E6F6F7;fontFamily=Helvetica;fontSize=18;fontColor=#00A4A6;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="954" y="1094" width="315.28" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="az-b-title" value="Availability Zone eu-west-1b" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#ffffff;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="1440" y="400" width="277.12" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-public-b-title" value="Public subnet 10.0.1.0/24" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#F2F6E8;fontFamily=Helvetica;fontSize=18;fontColor=#7AA116;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="1474" y="434" width="248.5" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-app-b-title" value="Private app subnet 10.0.11.0/24" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#E6F6F7;fontFamily=Helvetica;fontSize=18;fontColor=#00A4A6;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="1474" y="764" width="305.74" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="subnet-data-b-title" value="Private data subnet 10.0.21.0/24" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#E6F6F7;fontFamily=Helvetica;fontSize=18;fontColor=#00A4A6;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="1474" y="1094" width="315.28" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="regional-services-title" value="Regional services" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#ffffff;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="2010" y="780" width="172.18" height="22.5" as="geometry" />
+        </mxCell>
+        <mxCell id="asg-title" value="Auto Scaling group (web/app tier)" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;spacingTop=0;spacingBottom=0;strokeColor=none;fillColor=#E6F6F7;fontFamily=Helvetica;fontSize=18;fontColor=#868e96;fontStyle=0;" vertex="1" parent="titles">
+          <mxGeometry x="1030" y="804" width="324.82" height="22.5" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
