@@ -60,7 +60,7 @@ Rules:
 ## 3. Type
 
 - **One font: Helvetica, `fontFamily: 2`.** Never leave it unset. Excalidraw's default is the hand-drawn Virgil font, which reads as a sketch.
-- **Excalidraw has no bold.** Build hierarchy from size and colour, not weight.
+- **No bold.** Excalidraw has none, so figures in draw.io don't use it either: the two tools must look the same. Build hierarchy from size and colour, not weight.
 - Sizes:
 
 | Role | Size |
@@ -136,6 +136,27 @@ A note that isn't a component: a `risk`- or `later`-styled box with secondary te
 - An icon never replaces a label: every icon has text next to or under it.
 - Provider skills may add their own conventions (account boxes, OU nesting). Those override this guide **for that provider's figures only**.
 
+### Provider boundaries
+
+A provider's own network and hierarchy boundaries use the provider's colours, from `tokens.provider`,
+in both Excalidraw and draw.io. Cards and arrows inside them keep the house roles.
+
+| Provider | Boundary | Stroke | Fill | Line |
+|---|---|---|---|---|
+| AWS | VPC | `#8C4FFF` | white | solid |
+| AWS | Public subnet | `#7AA116` | `#F2F6E8` | solid |
+| AWS | Private subnet | `#00A4A6` | `#E6F6F7` | solid |
+| AWS | Availability Zone | `ink.muted_line` | none | dashed |
+| GCP | Google Cloud | `#4dabf7` (2px) | `#f5f8fa` | solid |
+| GCP | Organization, folder | `#1e1e1e` | white | solid |
+| GCP | Project | `#1971c2` | white | solid |
+| GCP | VPC | `#1971c2` | white | dashed |
+| GCP | Region | `#ffd8a8`, title `#e8590c` | `#fff4e6` | solid |
+| GCP | Zone | `#ffa94d`, title `#e8590c` | none | dashed |
+
+Public green and private teal-blue are AWS's own subnet colours; anyone used to AWS diagrams reads
+them that way, so never swap them for house roles.
+
 ## 7. Layout
 
 - 20px grid. Align edges; same-role shapes share a size.
@@ -151,5 +172,5 @@ A note that isn't a component: a `risk`- or `later`-styled box with secondary te
 3. All text is Helvetica, size 13 or larger.
 4. No label bound to a zone; no arrow crossing a box.
 5. Provenance line present if the figure shows live infrastructure.
-6. Render it (`export_to_image`) and **look at the PNG** before committing it. Don't trust an export you haven't seen.
-7. Commit the `.excalidraw` source next to the PNG (or the layout code that generates both).
+6. Render it (Excalidraw: `export_to_image`; draw.io: `ports/drawio/render.sh`) and **look at the PNG** before committing it. Don't trust an export you haven't seen.
+7. Commit the source next to the PNG: the `.excalidraw`, or the script and its `.drawio`, or the layout code that generates them.
