@@ -20,11 +20,18 @@ import xml.etree.ElementTree as ET
 
 from tokens_to_drawio import AWS_ICON_FILL, aws_group_style, card_height, card_label, load_tokens, styles
 
-# Official Google Cloud icons (current set, ~220 products) from the gcp-excalidraw-icons repo.
+# Official Google Cloud icons (~220 products) as fetched by github.com/stv-io/cloud-diagrams (`make icons`).
 # draw.io's own GCP shapes are the 2019 "gcp2" set plus ~45 "gcp3" category icons, so they lack
 # Cloud NAT, NCC, Artifact Registry and most newer products: embed the official SVGs instead.
-GCP_ICONS = pathlib.Path(os.environ.get("GCP_ICONS_DIR",
-                                        pathlib.Path.home() / "code/personal/gcp-excalidraw-icons/icons"))
+# GCP_ICONS_DIR wins; otherwise the cloud-diagrams checkout behind the installed gcp-diagrams skill.
+def _gcp_icons_dir():
+    if os.environ.get("GCP_ICONS_DIR"):
+        return pathlib.Path(os.environ["GCP_ICONS_DIR"])
+    skill = pathlib.Path.home() / ".claude" / "skills" / "gcp-diagrams"
+    return skill.resolve().parents[1] / "icons" / "gcp" if skill.exists() else skill / "icons" / "gcp"
+
+
+GCP_ICONS = _gcp_icons_dir()
 
 
 def gcp_icon_path(slug):

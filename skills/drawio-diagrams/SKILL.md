@@ -14,8 +14,10 @@ background: Claude writes the script, runs it, exports, looks at the PNG, adjust
 - draw.io desktop: `brew install --cask drawio` (gives the `drawio` CLI). Without it, `render.sh`
   falls back to the `rlespinasse/drawio-desktop-headless` Docker image (fonts become Liberation Sans).
 - Python 3, standard library only.
-- GCP icons only: the official Google Cloud icon set, from `gcp-excalidraw-icons` (`GCP_ICONS_DIR`,
-  default `~/code/personal/gcp-excalidraw-icons/icons`). AWS icons are built into draw.io.
+- GCP icons only: the official Google Cloud icon set, fetched by
+  [stv-io/cloud-diagrams](https://github.com/stv-io/cloud-diagrams) (`make icons`). Found through
+  `GCP_ICONS_DIR` (its `icons/gcp`), or else the checkout behind the installed `gcp-diagrams` skill.
+  AWS icons are built into draw.io.
 
 Paths below: `PORT=~/.claude/skills/diagram-style/ports/drawio`, `HERE=` this skill's folder.
 
@@ -49,7 +51,7 @@ from then on (say which in the commit) and edit its XML directly, with style str
   which reads them from the installed app, so they match the renderer. Never guess a name: an unknown
   shape renders as an empty box with no error.
 - **GCP:** `icon=("google-kubernetes-engine", "gcp")` embeds the official SVG as a data URI. Slugs are the
-  icon set's file names (`ls $GCP_ICONS_DIR/svg`, or `gcp-diagrams`' `scripts/icon_payload.py --search`).
+  icon set's file names (`ls $GCP_ICONS_DIR/svg`, or `gcp-diagrams`' `excalidraw/icon_payload.py --provider gcp --search`).
   draw.io's own GCP shapes are the 2019 `gcp2` set plus ~45 `gcp3` category icons: no Cloud NAT, NCC or
   Artifact Registry, so don't use them for products.
 - **Anything else** (Kubernetes, vendors, brand marks): `icon=("path/to/icon.svg", "svg")`.
