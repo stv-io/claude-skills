@@ -2,7 +2,7 @@
 
 [![skills.sh](https://skills.sh/b/stv-io/claude-skills)](https://skills.sh/stv-io/claude-skills)
 
-Thirteen Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, and the chores around them. MIT licensed.
+Fourteen Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, handing tasks to a Gemini agent, and the chores around them. MIT licensed.
 
 ## Skills
 
@@ -21,8 +21,9 @@ Thirteen Claude Code skills I use every day: a live status page for long agent r
 | [browser-select](skills/browser-select) | With several browsers connected to Claude in Chrome, Claude asks which one instead of acting in the wrong account. | any | [Claude in Chrome](https://claude.com/chrome) in 2+ browsers, Python 3 | writes `~/.claude/browsers.json` |
 | [whats-up](skills/whats-up) | You come back to a long session and have lost the thread. Claude answers what it's about, where it stands, what's next and what it needs from you, checked against git rather than memory. | any | git; `gh` optional | nothing (read-only) |
 | [wrap-up](skills/wrap-up) | A clean stop before `/exit`: uncommitted and unpushed work settled with you, checks run, loose ends and next steps listed, a summary left in the chat. **Discards only after you type `discard`.** | any | git; `gh` optional | commits you approve; nothing pushed unasked |
+| [agy-delegate](skills/agy-delegate) | Claude hands a self-contained task to a Gemini agent through Google's Antigravity CLI, then checks the diff itself. A script catches runs that report success but did nothing. **`agy` runs without permission prompts.** | macOS | bash, jq, git, [agy](https://antigravity.google/docs/cli/install) | `agy` edits files in a separate git worktree and runs commands; sends what it reads to Google |
 
-None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; and confluence-comment, which calls the REST API of the Confluence sites you configure.
+None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; confluence-comment, which calls the REST API of the Confluence sites you configure; and agy-delegate, which runs `agy`, and that sends the brief and the files it reads to Google.
 
 ## Install (30 seconds)
 
@@ -116,13 +117,17 @@ You run `/pre-pr-review` before opening a PR or MR. Claude drafts the descriptio
 
 One Markdown file per comment, with a few lines on top saying where it goes: an inline comment anchored on page text, a reply, or a page-level comment, on any Atlassian Cloud site you've configured. A dry run checks every file first: the page and parent exist, the anchor occurs exactly once, the Markdown converts. You review the files one at a time in crit, Claude revises until you approve, and you post each one with `! confluence-comment post <file>`. The file then records the comment's id and link, so it can't be posted twice, and `verify` reads every comment back from Confluence. A deny rule in your settings can make sure Claude never runs `post` itself. [Read more →](skills/confluence-comment)
 
+### agy-delegate
+
+Claude writes a brief, runs `agy` headless in the background, then reads the diff and reruns the tests before reporting. Edits only run in a separate git worktree, research runs are flagged if they change files, and denied actions, timeouts and empty answers are reported as problems even when `agy` says `SUCCESS`. It skips `agy`'s permission prompts, so use it where you'd trust an agent. [Read more →](skills/agy-delegate)
+
 ## Hacking on these
 
 To edit the skills and have changes take effect immediately, clone the repo and symlink the folders instead of installing copies:
 
 ```bash
 git clone https://github.com/stv-io/claude-skills.git ~/code/claude-skills
-for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up; do
+for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up agy-delegate; do
   ln -s ~/code/claude-skills/skills/$s ~/.claude/skills/$s
 done
 # Optional: put the CLIs on your PATH
@@ -134,6 +139,7 @@ ln -s ~/code/claude-skills/skills/md-toc/bin/md-toc                     ~/.local
 ln -s ~/code/claude-skills/skills/docs-sweep/bin/docs-sweep             ~/.local/bin/docs-sweep
 ln -s ~/code/claude-skills/skills/pre-pr-review/bin/pre-pr-review     ~/.local/bin/pre-pr-review
 ln -s ~/code/claude-skills/skills/confluence-comment/bin/confluence-comment ~/.local/bin/confluence-comment
+ln -s ~/code/claude-skills/skills/agy-delegate/bin/agy-delegate ~/.local/bin/agy-delegate
 ```
 
 Don't run `npx skills add` over these symlinks: it replaces them with copies without asking.

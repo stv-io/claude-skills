@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Run one delegated task through agy (the Antigravity CLI), headless, and judge the result.
+#
+# Usage (run from the directory agy should work in):
+#   agy-delegate --type research|edit --brief FILE --out DIR [--model M] [--timeout 20m] [--resume ID] [--no-sandbox]
+#
+# agy runs with --dangerously-skip-permissions: it is trusted to run any command without asking.
+# Its terminal sandbox stays on unless you pass --no-sandbox.
+# --type edit refuses to run outside a linked git worktree. --type research reports any file it changed.
+# Writes result.json and stderr.log to DIR (use a new DIR per run). agy's answer goes to stdout, the summary to stderr.
+# Exit: 0 clean; 2 bad usage; 5 needs attention (error, timeout, denied action, empty answer, research changed files).
+set -euo pipefail
+
+TYPE=""; BRIEF=""; OUT=""; MODEL="gemini-4-argon-medium"; LIMIT="20m"; RESUME=""; SANDBOX=1
+die() { echo "agy-delegate: $*" >&2; exit 2; }
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    --no-sandbox) SANDBOX=0; shift; continue ;;
+  esac
+  [[ $# -ge 2 ]] || die "$1 needs a value"
+  case "$1" in
+    --type) TYPE="$2" ;;
+    --brief) BRIEF="$2" ;;
+    --out) OUT="$2" ;;
+    --model) MODEL="$2" ;;
+    --timeout) LIMIT="$2" ;;
+    --resume) RESUME="$2" ;;
+    *) die "unknown option: $1" ;;
+  esac
+  shift 2
+done
+
+command -v jq >/dev/null || die "jq is not installed"
+command -v agy >/dev/null || die "agy is not installed"
+[[ -s "$BRIEF" ]] || die "--brief must name a non-empty file"
+[[ -n "$OUT" ]] || die "--out is required"
+case "$TYPE" in
+  research) MODE="plan" ;;
+  edit) MODE="accept-edits"
+    gitdir="$(git rev-parse --absolute-git-dir 2>/dev/null)" || die "edit tasks need a git worktree"
+    common="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
+    [[ "$(cd "$gitdir" && pwd -P)" != "$common" ]] \
+      || die "this is the main checkout; create a worktree with 'git worktree add' and run from there" ;;
+  *) die "--type must be research or edit" ;;
+esac
+mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd -P)"
+[[ ! -e "$OUT/result.json" ]] || die "$OUT already holds a result; use a new --out directory"
+
+args=(-p "$(cat "$BRIEF")" --model "$MODEL" --mode "$MODE" --dangerously-skip-permissions --print-timeout "$LIMIT" --output-format json)
+(( SANDBOX )) && args+=(--sandbox)
+[[ -z "$RESUME" ]] || args+=(--conversation "$RESUME")
+
+# Git-visible state, to notice a research run that changed files. Empty outside a repo.
+snapshot() { { git status --porcelain && git diff HEAD; } 2>/dev/null | cksum; }
+before="$(snapshot || true)"
+
+rc=0
+# Shell functions and aliases don't reach scripts, so an API key set that way is missing here. An optional env file
+# supplies it, in a subshell, for agy only.
+(
+  set +x
+  env_file="${AGY_DELEGATE_ENV:-$HOME/.config/agy-delegate/env}"
+  if [[ -z "${GEMINI_API_KEY:-}" && -r "$env_file" ]]; then
+    set -a; source "$env_file" >/dev/null 2>&1; set +a
+  fi
+  exec agy "${args[@]}"
+) >"$OUT/result.json" 2>"$OUT/stderr.log" </dev/null || rc=$?
+
+if ! jq -e 'type == "object"' "$OUT/result.json" >/dev/null 2>&1; then
+  echo "agy-delegate: NEEDS ATTENTION: agy exit $rc, no usable JSON; see $OUT/stderr.log" >&2; exit 5
+fi
+jq -r '.response // ""' "$OUT/result.json"
+jq -r --arg m "$MODEL" '"--- \($m) | conversation \(.conversation_id) | \(.duration_seconds // 0 | round)s | \(.usage.input_tokens // 0) in / \(.usage.output_tokens // 0) out"' "$OUT/result.json" >&2
+
+problems="$(jq -r --argjson rc "$rc" '[
+  (if $rc != 0 then "agy exit \($rc)" else empty end),
+  (if .status != "SUCCESS" then "status \(.status)" else empty end),
+  (if (.error // "") != "" then .error else empty end),
+  (if ((.denied_actions // []) | length) > 0 then "denied: " + ([.denied_actions[] | .display_name // .action] | join(", ")) else empty end),
+  (if ((.response // "") | gsub("\\s"; "")) == "" then "empty answer" else empty end)
+] | join("; ")' "$OUT/result.json")"
+if [[ "$TYPE" == research && "$before" != "$(snapshot || true)" ]]; then
+  problems="${problems:+$problems; }the working tree changed during a research run"
+fi
+if [[ -n "$problems" ]]; then
+  echo "agy-delegate: NEEDS ATTENTION: $problems" >&2
+  [[ "$TYPE" != edit ]] || echo "agy-delegate: files may already have been edited; check git status and git diff" >&2
+  exit 5
+fi
