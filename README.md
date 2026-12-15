@@ -2,7 +2,7 @@
 
 [![skills.sh](https://skills.sh/b/stv-io/claude-skills)](https://skills.sh/stv-io/claude-skills)
 
-Fourteen Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, handing tasks to a Gemini agent, and the chores around them. MIT licensed.
+Fifteen Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, handing tasks to a Gemini agent, and the chores around them. MIT licensed.
 
 ## Skills
 
@@ -10,6 +10,7 @@ Fourteen Claude Code skills I use every day: a live status page for long agent r
 |---|---|---|---|---|
 | [tracker-page](skills/tracker-page) | Long agent runs lose their state in the chat. Claude keeps it in one file and shows it as a live page on localhost, with comments you can leave for later. | macOS, Linux | Python 3 | writes a tracker folder in your project; serves 127.0.0.1 |
 | [mac-disk-cleanup](skills/mac-disk-cleanup) | A full disk, cleaned one approved and measured step at a time. **Deletes files after you approve each step.** | **macOS only** | Python 3, [dust](https://github.com/bootandy/dust), tracker-page | writes `~/disk-cleanup-tracker/`; deletes what you approve |
+| [worktree-cleanup](skills/worktree-cleanup) | Git worktrees pile up. Claude lists which ones are safe to remove and why, checked against the remote and merged PRs. **Removes only the ones you name.** | macOS, Linux | Python 3, git 2.38+, lsof; `gh`, `glab` or `bkt` optional | writes a report to `~/.local/state/worktree-cleanup/`; removes what you approve |
 | [session-export](skills/session-export) | Share a Claude Code session as clean Markdown, not a terminal dump. Credential masking is best-effort. | any | Python 3 | reads your session transcripts; writes the file you name |
 | [claude-usage](skills/claude-usage) | Claude checks your 5-hour and weekly plan usage before starting something expensive. **Needs a one-line status-line hook.** | macOS, Linux | bash, jq 1.6+ | writes `~/.claude/usage-cache.json` |
 | [diagram-style](skills/diagram-style) | Diagrams Claude draws look like one consistent set instead of a different sketch each time: colour by role, one font, title as the conclusion. | any | Python 3; an [Excalidraw canvas](https://github.com/yctimlin/mcp_excalidraw) or [draw.io desktop](https://www.drawio.com) (via drawio-diagrams) | writes the figures you ask for |
@@ -23,7 +24,7 @@ Fourteen Claude Code skills I use every day: a live status page for long agent r
 | [wrap-up](skills/wrap-up) | A clean stop before `/exit`: uncommitted and unpushed work settled with you, checks run, loose ends and next steps listed, a summary left in the chat. **Discards only after you type `discard`.** | any | git; `gh` optional | commits you approve; nothing pushed unasked |
 | [agy-delegate](skills/agy-delegate) | Claude hands a self-contained task to a Gemini agent through Google's Antigravity CLI, then checks the diff itself. A script catches runs that report success but did nothing. **`agy` runs without permission prompts.** | macOS | bash, jq, git, [agy](https://antigravity.google/docs/cli/install) | `agy` edits files in a separate git worktree and runs commands; sends what it reads to Google |
 
-None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; confluence-comment, which calls the REST API of the Confluence sites you configure; and agy-delegate, which runs `agy`, and that sends the brief and the files it reads to Google.
+None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; worktree-cleanup, which asks each repo's remote for its branches and `gh`, `glab` or `bkt` for its PRs; confluence-comment, which calls the REST API of the Confluence sites you configure; and agy-delegate, which runs `agy`, and that sends the brief and the files it reads to Google.
 
 ## Install (30 seconds)
 
@@ -62,6 +63,10 @@ A live local page for a long task, driven by one `status.json` that Claude updat
 <img alt="mac-disk-cleanup: baseline, propose, you approve, then a guarded and measured step, logged in a tracker page." src="assets/diagrams/mac-disk-cleanup.png">
 
 Measures first, proposes candidates biggest-first by risk tier, and asks before every step (personal files always one at a time). Each step's real gain is measured with `df` and logged in a tracker page. It knows the usual developer hotspots and their own clean commands, and it refuses to delete symlinks, anything outside your home folder, or top-level folders like `~/Documents`. [Read more →](skills/mac-disk-cleanup)
+
+### worktree-cleanup
+
+Finds every linked worktree under your code folder and sorts them: gone, safe, needs a look, keep. "Safe" means clean, idle, no process inside, no ignored file that exists only there, and every commit merged (squash merges included) or on the remote right now. Removal checks each one again, never forces, keeps the branch and logs the command that brings it back. [Read more →](skills/worktree-cleanup)
 
 ### session-export
 
@@ -127,7 +132,7 @@ To edit the skills and have changes take effect immediately, clone the repo and 
 
 ```bash
 git clone https://github.com/stv-io/claude-skills.git ~/code/claude-skills
-for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up agy-delegate; do
+for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup worktree-cleanup diagram-style md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up agy-delegate; do
   ln -s ~/code/claude-skills/skills/$s ~/.claude/skills/$s
 done
 # Optional: put the CLIs on your PATH
@@ -144,7 +149,7 @@ ln -s ~/code/claude-skills/skills/agy-delegate/bin/agy-delegate ~/.local/bin/agy
 
 Don't run `npx skills add` over these symlinks: it replaces them with copies without asking.
 
-tracker-page, md-toc, docs-sweep, pre-pr-review and confluence-comment have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests) and [confluence-comment's README](skills/confluence-comment/README.md#tests).
+tracker-page, worktree-cleanup, md-toc, docs-sweep, pre-pr-review and confluence-comment have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [worktree-cleanup's README](skills/worktree-cleanup/README.md#tests), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests) and [confluence-comment's README](skills/confluence-comment/README.md#tests).
 
 ## License
 

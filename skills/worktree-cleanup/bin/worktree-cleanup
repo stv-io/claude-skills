@@ -1,0 +1,557 @@
+#!/usr/bin/env python3
+"""Find git worktrees that are safe to remove, and remove the ones you name.
+
+    worktree-cleanup scan [ROOT ...] [--days 14] [--done-days 2] [--sort size|used]
+                          [--offline] [--no-size] [--out DIR]
+    worktree-cleanup remove [--dry-run] [--allow-look] PATH [PATH ...]
+
+scan is read-only (default ROOT: ~/code). It writes report.md and report.json to --out
+(default ~/.local/state/worktree-cleanup) and prints the report. Verdicts:
+
+    gone   the folder no longer exists; only git's record of it is left
+    safe   clean, idle, nobody in it, and its commits are merged or on the remote
+    look   something exists only here or only on this machine: a person decides
+    keep   uncommitted changes, in use, locked, mid-rebase, or used recently
+
+remove checks each path again, refuses anything that isn't safe or gone, never uses --force,
+leaves branches alone, and logs how to recreate each worktree in removed.jsonl.
+"""
+import argparse
+import datetime
+import filecmp
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ENV = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1",
+       "GIT_SSH_COMMAND": os.environ.get("GIT_SSH_COMMAND", "ssh") + " -o BatchMode=yes -o ConnectTimeout=10"}
+for _v in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
+    ENV.pop(_v, None)
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "worktree-cleanup"
+SKIP_DIRS = {"node_modules", ".terraform", ".terragrunt-cache", ".venv", "venv", "target", "Library", ".Trash"}
+# Ignored names that tools recreate. Anything not listed is compared with the main checkout.
+REBUILD = {"node_modules", ".terraform", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache",
+           ".ruff_cache", ".tox", ".next", ".nuxt", ".turbo", ".astro", ".parcel-cache", ".direnv", ".gradle",
+           ".npm-cache", ".DS_Store", ".eslintcache", "tsconfig.tsbuildinfo", "next-env.d.ts",
+           ".terraform.lock.hcl"}  # an *ignored* lock file is one the repo chose to regenerate
+# Per-checkout settings a tool writes by itself. They don't block removal, but remove backs them up.
+TOOL_FILES = {".claude/settings.local.json", ".conductor/settings.local.toml"}
+TOOLS = {"/.superset/worktrees/": "Superset", "/conductor/": "Conductor", "/.codex/worktrees/": "Codex",
+         "/.claude/worktrees/": "Claude Code"}
+
+
+def run(cmd, cwd=None, env=None, timeout=120):
+    try:
+        return subprocess.run(cmd, cwd=cwd, env=env or ENV, capture_output=True, text=True,
+                              errors="surrogateescape", timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(cmd, 124, "", str(e))
+
+
+def git(repo, *args, env=None, timeout=120):
+    return run(["git", "-C", str(repo), *args], env=env, timeout=timeout)
+
+
+def find_repos(roots):
+    """Main checkouts under roots, one per object store, and linked folders whose repo forgot them."""
+    found, orphans = {}, []
+    for root in roots:
+        for here, dirs, files in os.walk(root):
+            if ".git" in dirs:
+                found.setdefault(os.path.realpath(os.path.join(here, ".git")), here)
+            elif ".git" in files:
+                try:
+                    link = Path(here, ".git").read_text().partition("gitdir: ")[2].strip()
+                except (OSError, UnicodeDecodeError):
+                    link = ""
+                if "/worktrees/" in link and not os.path.exists(os.path.join(here, link)):
+                    orphans.append(here)
+            dirs[:] = [d for d in dirs if d != ".git" and d not in SKIP_DIRS
+                       ]
+    return sorted(found.values()), sorted(orphans)
+
+
+def list_worktrees(repo):
+    r = git(repo, "worktree", "list", "--porcelain", "-z")
+    if r.returncode:
+        return None
+    out = []
+    for block in r.stdout.split("\0\0"):
+        w = {}
+        for line in filter(None, block.split("\0")):
+            key, _, val = line.partition(" ")
+            w[key] = val or True
+        if "worktree" in w:
+            out.append(w)
+    return out
+
+
+def web_url(remote):
+    m = re.match(r"(?:https?://(?:[^@/]+@)?|ssh://(?:[^@/]+@)?|[^@/]+@)([^:/]+)(?::\d+/|[:/])(.+?)(?:\.git)?/?$", remote)
+    if not m:
+        return None
+    return f"https://{m[1].replace('ssh.bitbucket.org', 'bitbucket.org')}/{m[2]}"
+
+
+def pull_requests(repo, url):
+    """branch -> list of {state, sha, url, title}. Best effort: {} when the CLI is missing or fails."""
+    host = (url or "").split("/")[2] if url else ""
+    prs, rows = {}, []
+    try:
+        if "github" in host:
+            r = run(["gh", "pr", "list", "--state", "all", "--limit", "500", "--json",
+                     "headRefName,headRefOid,state,url,title"], cwd=repo)
+            rows = [(p["headRefName"], p["state"], p["headRefOid"], p["url"], p["title"]) for p in json.loads(r.stdout)]
+        elif "bitbucket" in host:
+            for state in ("MERGED", "OPEN", "DECLINED"):
+                r = run(["bkt", "pr", "list", "--workspace", url.split("/")[3], "--repo", url.split("/")[4],
+                         "--state", state, "--limit", "300", "--json"], cwd=repo)
+                for p in json.loads(r.stdout).get("pull_requests") or []:
+                    src = p.get("source") or {}
+                    rows.append(((src.get("branch") or {}).get("name"), state, (src.get("commit") or {}).get("hash"),
+                                 ((p.get("links") or {}).get("html") or {}).get("href") or f"{url}/pull-requests/{p['id']}",
+                                 p["title"]))
+        else:
+            for page in range(1, 6):
+                r = run(["glab", "mr", "list", "--all", "-P", "100", "-p", str(page), "-F", "json"], cwd=repo)
+                got = json.loads(r.stdout)
+                rows += [(p["source_branch"], p["state"].upper().replace("OPENED", "OPEN"), p.get("sha"),
+                          p["web_url"], p["title"]) for p in got]
+                if len(got) < 100:
+                    break
+    except (ValueError, KeyError, TypeError, IndexError):
+        pass
+    for branch, state, sha, link, title in rows:
+        prs.setdefault(branch, []).append({"state": state, "sha": sha or "", "url": link, "title": title})
+    return prs
+
+
+class Repo:
+    def __init__(self, path, offline=False):
+        self.path = path
+        self.worktrees = list_worktrees(path)
+        self.linked = (self.worktrees or [])[1:]
+        self.prs, self.tips, self.unreachable_remotes = {}, set(), []
+        if not self.linked:
+            return
+        self.main = None if self.worktrees[0].get("bare") else self.worktrees[0]["worktree"]
+        self.common = git(path, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()
+        self.remotes = git(path, "remote").stdout.split()
+        name = "origin" if "origin" in self.remotes else (self.remotes or [None])[0]
+        self.url = web_url(git(path, "remote", "get-url", name).stdout.strip()) if name else None
+        self.default = None
+        if name:
+            for ref in (git(path, "symbolic-ref", "-q", f"refs/remotes/{name}/HEAD").stdout.strip(),
+                        f"refs/remotes/{name}/main", f"refs/remotes/{name}/master"):
+                if ref and not git(path, "rev-parse", "-q", "--verify", ref).returncode:
+                    self.default = ref
+                    break
+        # Ask the remote what it holds now: a remote-tracking ref can outlive a deleted branch.
+        for rem in self.remotes:
+            r = None if offline else git(path, "ls-remote", "--heads", rem, timeout=40)
+            if r is None or r.returncode:
+                self.unreachable_remotes.append(rem)
+                continue
+            shas = {l.split("\t")[0] for l in r.stdout.splitlines() if "\t" in l}
+            have = run_input(["git", "-C", path, "cat-file", "--batch-check"], "\n".join(shas) + "\n")
+            self.tips |= {l.split()[0] for l in have.stdout.splitlines() if " commit " in l}
+        if not offline:
+            self.prs = pull_requests(path, self.url) if self.url else {}
+
+    def only_here(self, sha, against):
+        """Commits reachable from sha and from none of `against`."""
+        r = run_input(["git", "-C", self.path, "rev-list", "--count", "--stdin"],
+                      "\n".join([sha, *("^" + a for a in against)]) + "\n")
+        return int(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+
+    def in_default(self, sha):
+        """'merged', 'squashed' (merging it would change nothing), or None."""
+        if not self.default:
+            return None
+        if git(self.path, "merge-base", "--is-ancestor", sha, self.default).returncode == 0:
+            return "merged"
+        with tempfile.TemporaryDirectory() as tmp:  # keep merge-tree's objects out of the repo
+            env = {**ENV, "GIT_OBJECT_DIRECTORY": tmp, "GIT_ALTERNATE_OBJECT_DIRECTORIES": self.common + "/objects"}
+            r = git(self.path, "merge-tree", "--write-tree", self.default, sha, env=env)
+        tree = git(self.path, "rev-parse", self.default + "^{tree}").stdout.strip()
+        return "squashed" if r.returncode == 0 and r.stdout.split("\n")[0] == tree else None
+
+
+def run_input(cmd, text):
+    return subprocess.run(cmd, env=ENV, input=text, capture_output=True, text=True)
+
+
+def processes():
+    """[(pid, command, cwd)], or None when lsof can't tell us."""
+    r = run(["lsof", "-w", "-d", "cwd", "-Fpcn"])
+    out, pid, cmd = [], None, None
+    for line in r.stdout.splitlines():
+        if line[0] == "p":
+            pid = line[1:]
+        elif line[0] == "c":
+            cmd = line[1:]
+        elif line[0] == "n":
+            out.append((pid, cmd, line[1:]))
+    return out or None
+
+
+def session_files(path):
+    slug = re.sub(r"[^A-Za-z0-9]", "-", path)
+    files = {}
+    for home in Path.home().glob(".claude*"):
+        for f in (home / "projects" / slug).glob("*.jsonl"):
+            files[os.path.realpath(f)] = f.stat().st_mtime
+    return files
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        pass
+    return True
+
+
+def same_as_main(a, b):
+    if os.path.islink(a) or os.path.islink(b):
+        return os.path.islink(a) and os.path.islink(b) and os.readlink(a) == os.readlink(b)
+    if os.path.isdir(a):
+        if not os.path.isdir(b):
+            return False
+        names = os.listdir(a)
+        return len(names) <= 500 and all(n in REBUILD or same_as_main(os.path.join(a, n), os.path.join(b, n)) for n in names)
+    try:
+        return os.path.isfile(b) and filecmp.cmp(a, b, shallow=False)
+    except OSError:
+        return False
+
+
+def rebuildable(root, rel):
+    parts = rel.rstrip("/").split("/")
+    if any(p in REBUILD for p in parts) or rel.endswith((".pyc", ".tsbuildinfo")):
+        return True
+    full = os.path.join(root, rel.rstrip("/"))
+    if parts[-1].endswith(".egg-info"):
+        return True
+    if parts[-1] == "target":
+        return os.path.exists(os.path.join(full, "CACHEDIR.TAG"))
+    if parts[-1] in ("public", ".cache"):  # Gatsby's build output; elsewhere these names can hold real files
+        return any(n.startswith("gatsby-config.") for n in os.listdir(os.path.dirname(full)))
+    if ".terragrunt-cache" in parts or ".terragrunt-stack" in parts:  # a local backend keeps real state in here
+        if not os.path.isdir(full):
+            return ".tfstate" not in parts[-1]
+        for _here, dirs, files in os.walk(full):
+            dirs[:] = [d for d in dirs if d != ".terraform"]
+            if any(".tfstate" in f for f in files):
+                return False
+        return True
+    return os.path.isdir(full) and not any(files for _, _, files in os.walk(full))
+
+
+def only_tool_files(root, rel):
+    """True when everything with content under rel is in TOOL_FILES."""
+    full = os.path.join(root, rel.rstrip("/"))
+    files = [full] if not os.path.isdir(full) else [os.path.join(h, f) for h, _, fs in os.walk(full) for f in fs]
+    return all(os.path.relpath(f, root) in TOOL_FILES or (not os.path.islink(f) and os.path.getsize(f) == 0) for f in files)
+
+
+def plural(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def inspect(repo, w, opts, procs):
+    path, sha = w["worktree"], w.get("HEAD", "")
+    branch = w["branch"].removeprefix("refs/heads/") if isinstance(w.get("branch"), str) else None
+    row = {"repo": repo.path, "repo_url": repo.url, "path": path, "branch": branch, "sha": sha,
+           "idle_days": None, "last_used": None, "size_kb": None, "pr": None, "notes": [], "sessions": 0}
+    keep, look, safe = [], [], []
+
+    # Where do its commits live?
+    prs = repo.prs.get(branch, []) if branch else []
+    has_sha = bool(sha) and git(repo.path, "cat-file", "-e", sha + "^{commit}").returncode == 0
+
+    def covers(pr):
+        return bool(pr["sha"]) and (sha.startswith(pr["sha"]) or
+                                    git(repo.path, "merge-base", "--is-ancestor", sha, pr["sha"]).returncode == 0)
+    matching = [p for p in prs if covers(p)]
+    for state in ("OPEN", "MERGED", "DECLINED", "CLOSED"):
+        row["pr"] = row["pr"] or next((p for p in matching or prs if p["state"] == state), None)
+    done = None
+    if not has_sha:
+        look.append("its HEAD commit is missing from the repo")
+    else:
+        done = repo.in_default(sha)
+        if not done and any(p["state"] == "MERGED" for p in matching):
+            done = "pr"
+        if done:
+            safe.append({"merged": "every commit is in the default branch", "pr": "PR merged",
+                         "squashed": "its changes are already in the default branch"}[done])
+        else:
+            against = repo.tips | ({repo.default} if repo.default else set())
+            n = repo.only_here(sha, against)
+            if any(p["state"] == "MERGED" for p in prs):
+                look.append("its PR merged, but the branch has commits the PR didn't include")
+            if n == 0:
+                safe.append("pushed, not merged")
+            elif not repo.remotes:
+                look.append("repo has no remote; commits exist only on this machine")
+            elif repo.unreachable_remotes:
+                look.append("not merged, and the remote could not be checked")
+            else:
+                look.append(f"{plural(n, 'commit') if n is not None else 'commits'} not on the remote")
+                refs = git(repo.path, "for-each-ref", "--contains", sha, "--format=%(refname)").stdout.split()
+                if not refs:
+                    keep.append("detached, and no branch holds its commits: removing it would lose them")
+                elif branch:
+                    row["notes"].append("the local branch stays")
+    row["done"] = done
+
+    if w.get("locked"):
+        why = w["locked"] if w["locked"] is not True else "no reason given"
+        pid = re.search(r"claude session .*\(pid (\d+)", why)
+        if pid and not alive(int(pid[1])):
+            look.append("locked by a Claude session that has exited (git worktree unlock first)")
+        else:
+            keep.append(f"locked: {why}")
+
+    if not os.path.isdir(path):
+        if path.startswith("/Volumes/") and not os.path.isdir("/".join(path.split("/")[:3])):
+            look.append("on a drive that isn't connected")
+            row.update(verdict="look", reasons=look)
+        elif keep or not has_sha:
+            row.update(verdict="keep" if keep else "look", reasons=["folder is gone"] + keep + look)
+        else:
+            row.update(verdict="gone", reasons=["folder no longer exists"] + look)
+        return row
+
+    if not os.path.exists(os.path.join(path, ".git")):
+        row.update(verdict="look", reasons=["folder exists but its .git file is gone, so git can't compare it"] + look)
+        return row
+
+    for mark, tool in TOOLS.items():
+        if mark in path and tool != "Claude Code":
+            row["notes"].append(f"made by {tool}, which may still list it")
+
+    st = git(path, "status", "--porcelain", "-z", "--ignored=matching", "--untracked-files=normal")
+    gitdir = git(path, "rev-parse", "--absolute-git-dir").stdout.strip()
+    if st.returncode or not gitdir:
+        row.update(verdict="look", reasons=["git can't read it: " + st.stderr.strip()[:120]])
+        return row
+    changed, ignored, skip = [], [], False
+    for entry in st.stdout.split("\0"):
+        if skip or not entry:
+            skip = False
+            continue
+        if entry[:2] == "!!":
+            ignored.append(entry[3:])
+        else:
+            changed.append(entry[3:])
+            skip = entry[0] in "RC"
+    if changed:
+        keep.append(plural(len(changed), "uncommitted change"))
+    unique = [i for i in ignored if not rebuildable(path, i)
+              and not (repo.main and same_as_main(os.path.join(path, i.rstrip("/")), os.path.join(repo.main, i.rstrip("/"))))]
+    row["tool_files"] = [i for i in unique if only_tool_files(path, i)]
+    unique = [i for i in unique if i not in row["tool_files"]]
+    if unique:
+        look.append("ignored files that exist only here: " + ", ".join(unique[:4]) + (f" +{len(unique) - 4}" if len(unique) > 4 else ""))
+    row["unique_ignored"] = unique
+    for f in ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG"):
+        if os.path.exists(os.path.join(gitdir, f)):
+            keep.append(f"unfinished git operation ({f})")
+    if os.path.isdir(os.path.join(gitdir, "modules")):
+        look.append("has submodules")
+    inner = [x["worktree"] for x in repo.worktrees if x["worktree"].startswith(path + "/")]
+    if inner:
+        keep.append(f"contains {plural(len(inner), 'other worktree')}")
+
+    if procs is None:
+        look.append("could not check for running processes")
+    else:
+        real = os.path.realpath(path)
+        inside = [(p, c) for p, c, cwd in procs if cwd == real or cwd.startswith(real + "/")]
+        if inside:
+            keep.append("in use by " + ", ".join(sorted({f"{'claude' if re.match(r'[0-9.]+$', c) else c} ({p})" for p, c in inside})[:3]))
+
+    sessions = session_files(path)
+    row["sessions"] = len(sessions)
+    stamps = list(sessions.values())
+    for f in ("logs/HEAD", "HEAD"):  # not the index: any `git status` rewrites it
+        try:
+            stamps.append(os.stat(os.path.join(gitdir, f)).st_mtime)
+        except OSError:
+            pass
+    for f in changed:
+        try:
+            stamps.append(os.lstat(os.path.join(path, f)).st_mtime)
+        except OSError:
+            pass
+    idle = (time.time() - max(stamps)) / 86400 if stamps else 0
+    row["idle_days"] = int(idle)
+    row["last_used"] = datetime.date.fromtimestamp(max(stamps)).isoformat() if stamps else None
+    if idle < (opts.done_days if done else opts.days):
+        keep.append("used today" if idle < 1 else f"used {plural(int(idle), 'day')} ago")
+    if opts.size:
+        out = run(["du", "-sk", path], timeout=600).stdout.split()
+        row["size_kb"] = int(out[0]) if out else None
+    row["verdict"] = "keep" if keep else "look" if look else "safe"
+    row["reasons"] = keep + look + safe
+    return row
+
+
+def scan(roots, opts):
+    with ThreadPoolExecutor(8) as ex:
+        paths, orphans = find_repos(roots)
+        repos = list(ex.map(lambda p: Repo(p, opts.offline), paths))
+        procs = processes()
+        rows = list(ex.map(lambda rw: inspect(*rw, opts, procs), [(r, w) for r in repos for w in r.linked]))
+    warnings = [f"{r.path}: git could not list its worktrees" for r in repos if r.worktrees is None]
+    if not opts.offline:
+        warnings += [f"{r.path}: could not reach remote {', '.join(r.unreachable_remotes)}"
+                     for r in repos if r.linked and r.unreachable_remotes]
+    warnings += [f"{o}: its repo no longer has a record of this worktree, so git can't say what is in it" for o in orphans]
+    return rows, warnings, len(paths)
+
+
+def size(kb):
+    return "" if kb is None else f"{kb / 1048576:.1f} GB" if kb >= 1048576 else f"{kb / 1024:.0f} MB"
+
+
+def short(p):
+    home = str(Path.home())
+    return "~" + p[len(home):] if p.startswith(home + "/") else p
+
+
+def report(rows, warnings, nrepos, opts):
+    def cell(s):
+        return str(s).replace("|", "\\|").replace("\n", " ")
+    groups = [("gone", "Gone: only git's record is left"), ("merged", "Safe: work is merged"),
+              ("pushed", "Safe: work is pushed but not merged"), ("look", "Needs a look"), ("keep", "Keep")]
+    by = {g: [] for g, _ in groups}
+    for r in rows:
+        by[("merged" if r["done"] else "pushed") if r["verdict"] == "safe" else r["verdict"]].append(r)
+    out = ["# Worktree cleanup report", "",
+           f"{datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC. {len(rows)} worktrees in {nrepos} repos scanned. "
+           f"Idle means {opts.days}+ days, or {opts.done_days}+ once merged. Nothing was removed.", "",
+           "| Group | Worktrees | Size |", "|---|---:|---:|"]
+    for g, title in groups:
+        out.append(f"| {title} | {len(by[g])} | {size(sum(r['size_kb'] or 0 for r in by[g]))} |")
+    if warnings:
+        out += ["", "**Not fully checked**", ""] + [f"- {cell(short(w))}" for w in warnings]
+    for g, title in groups:
+        if not by[g]:
+            continue
+        out += ["", f"## {title} ({len(by[g])})"]
+        out += ["", "| Repo | Worktree | Branch | Why | PR | Last used | Size |", "|---|---|---|---|---|---|---:|"]
+        order = (lambda r: r["last_used"] or "") if opts.sort == "used" else (lambda r: -(r["size_kb"] or 0))
+        for r in sorted(by[g], key=lambda r: (order(r), r["repo"], r["path"])):
+            pr, why = r["pr"], "; ".join(r["reasons"] + r["notes"])
+            if r["sessions"]:
+                why += f"; {plural(r['sessions'], 'Claude session')} started here"
+            name = os.path.basename(r["repo"])
+            out.append(" | ".join([
+                f"| [{name}]({r['repo_url']})" if r["repo_url"] else f"| {name}", f"`{short(r['path'])}`",
+                cell(r["branch"] or "detached " + r["sha"][:8]), cell(why),
+                f"[{cell(pr['title'])}]({pr['url']}) ({pr['state'].lower()})" if pr else "",
+                r["last_used"] or "", size(r["size_kb"])]) + " |")
+    return "\n".join(out) + "\n"
+
+
+def cmd_scan(opts):
+    roots = [os.path.realpath(os.path.expanduser(r)) for r in opts.roots or ["~/code"]]
+    for r in roots:
+        if not os.path.isdir(r):
+            sys.exit(f"not a folder: {r}")
+    rows, warnings, n = scan(roots, opts)
+    text = report(rows, warnings, n, opts)
+    out = Path(opts.out).expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "report.md").write_text(text, errors="replace")
+    (out / "report.json").write_text(json.dumps({"rows": rows, "warnings": warnings}, indent=1))
+    print(text)
+    print(f"Saved: {out / 'report.md'} and {out / 'report.json'}")
+
+
+def cmd_remove(opts):
+    opts.size, failed, repos = True, 0, {}
+    out = Path(opts.out).expanduser()
+    for given in opts.paths:
+        path = os.path.abspath(os.path.expanduser(given))
+        owner = None
+        if os.path.exists(os.path.join(path, ".git")):
+            lst = list_worktrees(path)
+            owner = lst[0]["worktree"] if lst else None
+        else:  # folder is gone: the last scan knows which repo it belonged to
+            try:
+                rows = json.loads((out / "report.json").read_text())["rows"]
+                owner = next((r["repo"] for r in rows if r["path"] == path), None)
+            except (OSError, ValueError):
+                pass
+        if not owner:
+            print(f"REFUSED {given}: not a known worktree (run scan first)")
+            failed += 1
+            continue
+        repo = repos.setdefault(owner, None) or Repo(owner, opts.offline)
+        repos[owner] = repo
+        w = next((w for w in repo.linked if os.path.realpath(w["worktree"]) == os.path.realpath(path)), None)
+        if not w:
+            print(f"REFUSED {given}: it is a main checkout or not registered in {owner}")
+            failed += 1
+            continue
+        row = inspect(repo, w, opts, processes())
+        if row["verdict"] not in ("safe", "gone") and not (opts.allow_look and row["verdict"] == "look"):
+            print(f"REFUSED {given}: {row['verdict']}: {'; '.join(row['reasons'])}")
+            failed += 1
+            continue
+        if opts.dry_run:
+            print(f"WOULD REMOVE {given} ({size(row['size_kb'])}): {'; '.join(row['reasons'])}")
+            continue
+        for rel in row.get("tool_files", []):
+            src, dst = os.path.join(path, rel.rstrip("/")), out / "backup" / path.strip("/").replace("/", "-") / rel.rstrip("/")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(src, dst, dirs_exist_ok=True) if os.path.isdir(src) else shutil.copy2(src, dst)
+        r = git(owner, "worktree", "remove", "--", w["worktree"], timeout=900)
+        if r.returncode:
+            print(f"FAILED {given}: {r.stderr.strip()}")
+            failed += 1
+            continue
+        restore = ["git", "-C", owner, "worktree", "add", *([] if row["branch"] else ["--detach"]), w["worktree"], row["branch"] or row["sha"]]
+        out.mkdir(parents=True, exist_ok=True)
+        with open(out / "removed.jsonl", "a") as f:
+            f.write(json.dumps({"at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), **row, "restore": restore}) + "\n")
+        print(f"REMOVED {given} ({size(row['size_kb'])})")
+    sys.exit(1 if failed else 0)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("scan", "remove"):
+        p = sub.add_parser(name)
+        p.add_argument("--days", type=float, default=14, help="idle days before unmerged work counts as stale")
+        p.add_argument("--done-days", type=float, default=2, help="idle days once the work is merged")
+        p.add_argument("--offline", action="store_true", help="skip ls-remote and PR lookups")
+        p.add_argument("--out", default=str(STATE))
+        if name == "scan":
+            p.add_argument("--sort", choices=["size", "used"], default="size", help="biggest first, or longest unused first")
+            p.add_argument("--no-size", dest="size", action="store_false")
+            p.add_argument("roots", nargs="*")
+        else:
+            p.add_argument("--dry-run", action="store_true")
+            p.add_argument("--allow-look", action="store_true", help="also remove 'look' worktrees the user named")
+            p.add_argument("paths", nargs="+")
+    opts = ap.parse_args()
+    (cmd_scan if opts.cmd == "scan" else cmd_remove)(opts)
+
+
+if __name__ == "__main__":
+    main()
