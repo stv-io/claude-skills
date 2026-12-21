@@ -1,0 +1,20 @@
+name: prove-it
+
+on:
+  pull_request:
+    paths: ['skills/prove-it/**', '.github/workflows/prove-it.yml']
+  push:
+    branches: [main]
+    paths: ['skills/prove-it/**', '.github/workflows/prove-it.yml']
+
+jobs:
+  # bin/prove-it promises macOS's system Python 3.9. kind itself isn't exercised in CI.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { python: ['3.9', '3.13'] }
+    defaults: { run: { working-directory: skills/prove-it/tests } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --no-project --python ${{ matrix.python }} --with pytest pytest -q
