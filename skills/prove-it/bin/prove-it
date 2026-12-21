@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""The mechanical half of /prove-it: set up a run, compare plans, keep kind away
+from real clusters, record results, write the report, clean up.
+
+    prove-it start [BASE]                   # run folder in .git/prove-it/, base worktree at the merge base
+    prove-it status
+    prove-it claim TEXT [--disproof TEXT]    # prints the claim's id
+    prove-it record ID --result proven|failed|not-proven|plan-checked
+                    [--base TEXT] [--change TEXT] [--command CMD] [--evidence FILE ...]
+                    [--broke TEXT] [--why TEXT]
+    prove-it not-covered TEXT
+    prove-it left TEXT
+    prove-it report                          # writes report.md, prints the results table
+    prove-it tf-actions [PLAN_JSON|-]        # `tf show -json plan.bin | prove-it tf-actions - > actions.txt`
+    prove-it tf-compare BASE_ACTIONS CHANGE_ACTIONS
+    prove-it kind up [--name N] [--image IMG]   # own kubeconfig in the run folder
+    prove-it kind down
+    prove-it finish                          # base worktree, clusters it started, plan files
+
+Every command but tf-actions and tf-compare works on the latest run (or --run DIR).
+Python 3.9+, stdlib only.
+"""
+import argparse
+import datetime
+import fnmatch
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+RESULTS = ("failed", "not-proven", "plan-checked", "proven")  # report order: failures first
+LABEL = {"proven": "Proven", "failed": "Failed", "not-proven": "Not proven",
+         "plan-checked": "Plan checked, not applied"}
+PLAN_FILES = ("plan.bin", "tfplan", "*.tfplan", "plan.json", "tfplan.json")
+SKIP_DIRS = {".git", ".terraform", ".terragrunt-cache", "node_modules"}
+
+
+def die(msg, code=2):
+    print(f"prove-it: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def git(*args, cwd=None, check=True):
+    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    if check and r.returncode != 0:
+        die(f"git {' '.join(args)}: {r.stderr.strip()}")
+    return r.stdout.strip()
+
+
+def utc(fmt="%Y-%m-%d %H:%M UTC"):
+    return datetime.datetime.now(datetime.timezone.utc).strftime(fmt)
+
+
+def runs_root():
+    return pathlib.Path(git("rev-parse", "--absolute-git-dir")) / "prove-it"
+
+
+def run_dir(arg):
+    if arg:
+        d = pathlib.Path(arg)
+    else:
+        latest = runs_root() / "latest"
+        if not latest.exists():
+            die("no run yet: `prove-it start` first")
+        d = runs_root() / latest.read_text().strip()
+    if not (d / "run.json").exists():
+        die(f"{d} is not a prove-it run")
+    return d
+
+
+def load(d):
+    return json.loads((d / "run.json").read_text())
+
+
+def save(d, run):
+    tmp = d / "run.json.tmp"
+    tmp.write_text(json.dumps(run, indent=2, ensure_ascii=False) + "\n")
+    os.replace(tmp, d / "run.json")
+
+
+def default_base():
+    ref = git("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD", check=False)
+    if ref:
+        return ref
+    for b in ("origin/main", "origin/master", "main", "master"):
+        if git("rev-parse", "--verify", "--quiet", b, check=False):
+            return b
+    die("can't find a base branch; pass one: `prove-it start <base>`")
+
+
+# ---------------------------------------------------------------- run setup
+
+def cmd_start(a):
+    top = git("rev-parse", "--show-toplevel")
+    base = a.base or default_base()
+    if not git("rev-parse", "--verify", "--quiet", base + "^{commit}", check=False):
+        die(f"base {base!r} is not a commit")
+    mb = git("merge-base", "HEAD", base)
+    head = git("rev-parse", "HEAD")
+    if mb == head and not git("status", "--porcelain"):
+        die(f"HEAD is the merge base with {base} and nothing is uncommitted: there is no change to prove")
+    name = utc("%Y-%m-%d-%H%M")
+    d = runs_root() / name
+    n = 1
+    while d.exists():
+        n += 1
+        d = runs_root() / f"{name}-{n}"
+    (d / "evidence").mkdir(parents=True)
+    wt = pathlib.Path(tempfile.mkdtemp(prefix="prove-it-")) / "base"
+    git("worktree", "add", "--detach", str(wt), mb)
+    run = {
+        "started": utc(), "repo": top,
+        "branch": git("rev-parse", "--abbrev-ref", "HEAD"), "head": head,
+        "uncommitted": bool(git("status", "--porcelain", "--untracked-files=no")),
+        "base": base, "merge_base": mb, "base_worktree": str(wt),
+        "claims": [], "not_covered": [], "left": [], "clusters": [], "finished": None,
+    }
+    save(d, run)
+    (runs_root() / "latest").write_text(d.name + "\n")
+    print(f"run:           {d}")
+    print(f"base worktree: {wt}  (at {mb[:10]}, merge base with {base})")
+    print(f"change:        {top}  ({run['branch']} at {head[:10]}"
+          f"{', plus uncommitted edits' if run['uncommitted'] else ''})")
+    print("evidence:      save it under evidence/ in the run folder")
+
+
+def cmd_status(a):
+    d = run_dir(a.run)
+    r = load(d)
+    print(f"run {d.name}: {r['branch']} at {r['head'][:10]} against {r['base']} at {r['merge_base'][:10]}"
+          f"{' (finished)' if r['finished'] else ''}")
+    print(f"base worktree: {r['base_worktree']}" + ("" if pathlib.Path(r['base_worktree']).exists() else " (removed)"))
+    for c in r["claims"]:
+        print(f"  {c['id']}. [{LABEL.get(c.get('result'), 'open')}] {c['text']}")
+    for k in r["clusters"]:
+        print(f"  kind cluster {k['name']} (kubeconfig {k['kubeconfig']})")
+
+
+# ---------------------------------------------------------------- claims and results
+
+def cmd_claim(a):
+    d = run_dir(a.run)
+    r = load(d)
+    cid = len(r["claims"]) + 1
+    r["claims"].append({"id": cid, "text": a.text, "disproof": a.disproof, "result": None})
+    save(d, r)
+    print(cid)
+
+
+def cmd_record(a):
+    d = run_dir(a.run)
+    r = load(d)
+    if not 1 <= a.id <= len(r["claims"]):
+        die(f"no claim {a.id}")
+    c = r["claims"][a.id - 1]
+    if a.result in ("proven", "failed") and not (a.base and a.change):
+        die(f"{a.result} needs --base and --change: what happened without and with the change")
+    if a.result == "proven":
+        if a.base.strip() == a.change.strip():
+            die("the check gave the same answer on both sides, so it proves nothing: "
+                "fix the check, or record not-proven with --why")
+        if not a.evidence:
+            die("proven needs --evidence: the saved output")
+    if a.result == "not-proven" and not a.why:
+        die("not-proven needs --why")
+    saved = []
+    for f in a.evidence or []:
+        p = pathlib.Path(f).resolve()
+        if not p.is_file():
+            die(f"evidence {f} is not a file")
+        if d.resolve() not in p.parents:
+            dest = d / "evidence" / p.name
+            shutil.copy2(p, dest)
+            p = dest.resolve()
+        saved.append(str(p.relative_to(d.resolve())))
+    c.update(result=a.result, base=a.base, change=a.change, command=a.command,
+             evidence=saved, broke=a.broke, why=a.why, recorded=utc())
+    save(d, r)
+    print(f"claim {a.id}: {LABEL[a.result]}")
+
+
+def cmd_note(a, key):
+    d = run_dir(a.run)
+    r = load(d)
+    r[key].append(a.text)
+    save(d, r)
+
+
+def cell(s):
+    return (s or "").replace("|", "\\|").replace("\n", " ")
+
+
+def cmd_report(a):
+    d = run_dir(a.run)
+    r = load(d)
+    open_ = [c for c in r["claims"] if not c["result"]]
+    if not r["claims"]:
+        die("no claims: add them with `prove-it claim`")
+    claims = sorted(r["claims"], key=lambda c: (RESULTS.index(c["result"]) if c["result"] else -1, c["id"]))
+    counts = {k: sum(c["result"] == k for c in r["claims"]) for k in RESULTS}
+    head = (f"**Result:** {counts['proven']} proven, {counts['failed']} failed, "
+            f"{counts['not-proven']} not proven"
+            + (f", {counts['plan-checked']} plan checked, not applied" if counts["plan-checked"] else "")
+            + (f", {len(open_)} still open" if open_ else "") + ".")
+    table = ["| # | Claim | Result | Without the change | With the change |", "|---|---|---|---|---|"]
+    for c in claims:
+        res = LABEL.get(c["result"], "**Open**")
+        if c["result"] == "failed":
+            res = "**Failed**"
+        table.append(f"| {c['id']} | {cell(c['text'])} | {res} | {cell(c.get('base'))} | "
+                     f"{cell(c.get('change') or c.get('why'))} |")
+    out = [f"# Does it work? {a.title or r['branch']}", "", head + " <One sentence: what this means for merging.>", "",
+           f"**Checked:** `{r['branch']}` at `{r['head'][:10]}`"
+           f"{', plus uncommitted edits' if r['uncommitted'] else ''} against `{r['base']}` "
+           f"at `{r['merge_base'][:10]}`, {r['started']}", "", *table, "", "## Evidence", ""]
+    for c in claims:
+        out += [f"### {c['id']}. {c['text']}", ""]
+        if c.get("disproof"):
+            out.append(f"- **Would be disproved by:** {c['disproof']}")
+        if c.get("command"):
+            out.append(f"- **Command:** `{c['command']}`")
+        for e in c.get("evidence") or []:
+            out.append(f"- **Output:** [{e}]({e})")
+        if c.get("broke"):
+            out.append(f"- **Tried to break it with:** {c['broke']}")
+        if c.get("why"):
+            out.append(f"- **Why not proven:** {c['why']}")
+        out.append("")
+    out += ["## Not covered", ""] + ([f"- {t}" for t in r["not_covered"]] or
+                                     ["- <What wasn't checked, and why. Never leave this out.>"])
+    out += ["", "## Left behind", ""] + ([f"- {t}" for t in r["left"]] or ["- Nothing."])
+    still = [k["name"] for k in r["clusters"]]
+    if pathlib.Path(r["base_worktree"]).exists():
+        still.append(f"base worktree {r['base_worktree']}")
+    if still:
+        out.append(f"- Still running or on disk: {', '.join(still)} (`prove-it finish` removes them).")
+    (d / "report.md").write_text("\n".join(out) + "\n")
+    print(head)
+    print("\n".join(table))
+    print(f"\nreport: {d / 'report.md'}")
+    if open_ or not r["not_covered"]:
+        print("prove-it: " + "; ".join(
+            ([f"claims {', '.join(str(c['id']) for c in open_)} have no result"] if open_ else [])
+            + (["'Not covered' is empty: say what wasn't checked"] if not r["not_covered"] else [])),
+            file=sys.stderr)
+        sys.exit(1)
+
+
+# ---------------------------------------------------------------- terraform
+
+def cmd_tf_actions(a):
+    src = a.plan
+    if src != "-" and not src.endswith(".json"):
+        die("pass `tf show -json` output, on stdin (`-`) or as a .json file; a binary plan is not readable")
+    try:
+        plan = json.load(sys.stdin if src == "-" else open(src))
+    except ValueError as e:
+        die(f"not plan JSON: {e}")
+    lines = []
+    for rc in plan.get("resource_changes") or []:
+        acts = rc["change"]["actions"]
+        if acts == ["no-op"]:
+            continue
+        act = "replace" if sorted(acts) == ["create", "delete"] else "/".join(acts)
+        lines.append(f"{act} {rc['address']}")
+    for line in sorted(lines):
+        print(line)
+    n = {}
+    for line in lines:
+        k = line.split(" ", 1)[0]
+        n[k] = n.get(k, 0) + 1
+    print("actions: " + (", ".join(f"{v} {k}" for k, v in sorted(n.items())) or "none"), file=sys.stderr)
+
+
+def cmd_tf_compare(a):
+    def read(p):
+        return {line.strip() for line in pathlib.Path(p).read_text().splitlines() if line.strip()}
+    base, change = read(a.base), read(a.change)
+    added, gone = sorted(change - base), sorted(base - change)
+    if not added and not gone:
+        print("identical: the change adds no plan actions. "
+              "If a claim says it changes infrastructure, this plan doesn't show it.")
+        return
+    if added:
+        print("only with the change:")
+        for line in added:
+            flag = "   <- delete: a claim must explain it" if line.split(" ", 1)[0] in ("delete", "replace") else ""
+            print(f"  + {line}{flag}")
+    if gone:
+        print("only without it (the change removes these actions):")
+        for line in gone:
+            print(f"  - {line}")
+    print("\nSame action on both sides can still differ inside: compare .change.after for the resources the change touches.")
+
+
+# ---------------------------------------------------------------- kind
+
+def which(tool):
+    if not shutil.which(tool):
+        die(f"{tool} is not installed")
+
+
+def cmd_kind(a):
+    d = run_dir(a.run)
+    r = load(d)
+    which("kind")
+    if a.action == "up":
+        which("kubectl")
+        if subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
+            die("Docker isn't running; ask before starting it")
+        existing = subprocess.run(["kind", "get", "clusters"], capture_output=True, text=True).stdout.split()
+        if a.name in existing:
+            die(f"a kind cluster named {a.name} already exists and this run didn't start it; pick --name")
+        kc = d / f"kubeconfig-{a.name}"
+        cmd = ["kind", "create", "cluster", "--name", a.name, "--kubeconfig", str(kc), "--wait", "120s"]
+        if a.image:
+            cmd += ["--image", a.image]
+        r["clusters"].append({"name": a.name, "kubeconfig": str(kc)})
+        save(d, r)  # recorded first, so finish can clean up a half-made cluster
+        if subprocess.run(cmd).returncode != 0:
+            die("kind create failed; `prove-it kind down` removes what it left", 1)
+        ctx = subprocess.run(["kubectl", "--kubeconfig", str(kc), "config", "current-context"],
+                             capture_output=True, text=True).stdout.strip()
+        if ctx != f"kind-{a.name}":
+            die(f"the kubeconfig points at {ctx!r}, not kind-{a.name}: stop", 1)
+        print(f"export KUBECONFIG={kc}   # set it in every shell call; context is {ctx}")
+    else:
+        for k in r["clusters"]:
+            subprocess.run(["kind", "delete", "cluster", "--name", k["name"], "--kubeconfig", k["kubeconfig"]])
+        r["clusters"] = []
+        save(d, r)
+
+
+# ---------------------------------------------------------------- clean up
+
+def cmd_finish(a):
+    d = run_dir(a.run)
+    r = load(d)
+    if r["clusters"] and shutil.which("kind"):
+        for k in r["clusters"]:
+            subprocess.run(["kind", "delete", "cluster", "--name", k["name"], "--kubeconfig", k["kubeconfig"]])
+            print(f"deleted kind cluster {k['name']}")
+        r["clusters"] = []
+    elif r["clusters"]:
+        print(f"kind isn't on PATH; clusters still recorded: {', '.join(k['name'] for k in r['clusters'])}")
+    wt = pathlib.Path(r["base_worktree"])
+    if wt.exists():
+        # --force: our own detached throwaway; init and builds leave untracked files in it
+        git("worktree", "remove", "--force", str(wt))
+        shutil.rmtree(wt.parent, ignore_errors=True)
+        print(f"removed base worktree {wt}")
+    removed = []
+    for pat in PLAN_FILES:
+        for p in d.rglob(pat):
+            p.unlink()
+            removed.append(str(p.relative_to(d)))
+    if removed:
+        print(f"deleted plan files (they hold secrets): {', '.join(removed)}")
+    stray = []
+    for root, dirs, files in os.walk(r["repo"]):
+        dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
+        stray += [os.path.join(root, f) for f in files if any(fnmatch.fnmatch(f, pat) for pat in PLAN_FILES)]
+    if stray:
+        print("plan files in the repo, not deleted (check whether this run made them):")
+        for p in stray:
+            print(f"  {p}")
+    r["finished"] = utc()
+    save(d, r)
+    print(f"report and evidence stay in {d}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--run", help="a run folder (default: the latest)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("start"); p.add_argument("base", nargs="?")
+    sub.add_parser("status")
+    p = sub.add_parser("claim"); p.add_argument("text"); p.add_argument("--disproof")
+    p = sub.add_parser("record"); p.add_argument("id", type=int)
+    p.add_argument("--result", required=True, choices=RESULTS)
+    for f in ("base", "change", "command", "broke", "why"):
+        p.add_argument("--" + f)
+    p.add_argument("--evidence", nargs="+")
+    p = sub.add_parser("not-covered"); p.add_argument("text")
+    p = sub.add_parser("left"); p.add_argument("text")
+    p = sub.add_parser("report"); p.add_argument("--title")
+    p = sub.add_parser("tf-actions"); p.add_argument("plan", nargs="?", default="-")
+    p = sub.add_parser("tf-compare"); p.add_argument("base"); p.add_argument("change")
+    p = sub.add_parser("kind"); p.add_argument("action", choices=("up", "down"))
+    p.add_argument("--name", default="prove-it"); p.add_argument("--image")
+    sub.add_parser("finish")
+    a = ap.parse_args(argv)
+    if a.cmd == "not-covered":
+        cmd_note(a, "not_covered")
+    elif a.cmd == "left":
+        cmd_note(a, "left")
+    else:
+        globals()["cmd_" + a.cmd.replace("-", "_")](a)
+
+
+if __name__ == "__main__":
+    main()
