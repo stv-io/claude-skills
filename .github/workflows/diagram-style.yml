@@ -1,0 +1,26 @@
+name: diagram-style
+
+on:
+  pull_request:
+    paths: ['skills/diagram-style/**', '.github/workflows/diagram-style.yml']
+  push:
+    branches: [main]
+    paths: ['skills/diagram-style/**', '.github/workflows/diagram-style.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.9 is macOS's system Python; the scripts promise to run there.
+        python: ['3.9', '3.13']
+    defaults: { run: { working-directory: skills/diagram-style/ports/drawio/tests } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # No draw.io here: the tests that export with it skip.
+      - run: uv run --no-project --python ${{ matrix.python }} --with pytest pytest -q -rs

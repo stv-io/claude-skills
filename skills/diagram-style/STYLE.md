@@ -172,5 +172,5 @@ them that way, so never swap them for house roles.
 3. All text is Helvetica, size 13 or larger.
 4. No label bound to a zone; no arrow crossing a box.
 5. Provenance line present if the figure shows live infrastructure.
-6. Render it (Excalidraw: `export_to_image`; draw.io: `ports/drawio/render.sh`) and **look at the PNG** before committing it. Don't trust an export you haven't seen.
+6. Render it (Excalidraw: `export_to_image`; draw.io: `ports/drawio/render.sh`, and fix what its check prints) and **look at the PNG** before committing it. Don't trust an export you haven't seen.
 7. Commit the source next to the PNG: the `.excalidraw`, or the script and its `.drawio`, or the layout code that generates them.

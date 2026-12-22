@@ -13,7 +13,7 @@ Fourteen Claude Code skills I use every day: a live status page for long agent r
 | [session-export](skills/session-export) | Share a Claude Code session as clean Markdown, not a terminal dump. Credential masking is best-effort. | any | Python 3 | reads your session transcripts; writes the file you name |
 | [claude-usage](skills/claude-usage) | Claude checks your 5-hour and weekly plan usage before starting something expensive. **Needs a one-line status-line hook.** | macOS, Linux | bash, jq 1.6+ | writes `~/.claude/usage-cache.json` |
 | [diagram-style](skills/diagram-style) | Diagrams Claude draws look like one consistent set instead of a different sketch each time: colour by role, one font, title as the conclusion. | any | Python 3; an [Excalidraw canvas](https://github.com/yctimlin/mcp_excalidraw) or [draw.io desktop](https://www.drawio.com) (via drawio-diagrams) | writes the figures you ask for |
-| [drawio-diagrams](skills/drawio-diagrams) | Editable draw.io diagrams with no canvas server: Claude writes a short script, exports a PNG with the draw.io CLI and checks it. Official AWS and GCP icons, AWS's own subnet colours, the diagram-style look. | macOS, Linux | Python 3, [draw.io desktop](https://www.drawio.com) (or Docker), diagram-style | writes the figures you ask for |
+| [drawio-diagrams](skills/drawio-diagrams) | Editable draw.io diagrams with no canvas server: Claude writes a short script, exports a PNG with the draw.io CLI and checks it. A script reports what draw.io doesn't: missing cards or arrows, unknown icons, arrows through cards. Official AWS and GCP icons, AWS's own subnet colours, the diagram-style look. | macOS, Linux | Python 3, [draw.io desktop](https://www.drawio.com) (or Docker), diagram-style | writes the figures you ask for |
 | [md-toc](skills/md-toc) | Long Markdown documents get a TL;DR, a summary and a table of contents whose links work, on GitHub and in viewers that don't make heading ids (mdserve). Every in-page link is checked. | any | Python 3; `gh` for the optional GitHub check | rewrites the Markdown file you point it at |
 | [docs-sweep](skills/docs-sweep) | Before a change becomes a PR, Claude sweeps the whole repo's docs for everything the change made stale, not only the lines the diff touched. A script finds removed values still mentioned, paths that no longer exist, broken links, and counts or versions in prose that disagree with the repo. | any | Python 3, git | nothing by itself; Claude edits the docs it finds stale |
 | [pre-pr-review](skills/pre-pr-review) | Before a change request goes to a shared repo, you review its description and every changed file together in crit, and Claude revises until you approve. **Runs only when you invoke it.** | any | Python 3, git, [crit](https://crit.md) | writes a draft to `.git/pre-pr-review/`; crit serves 127.0.0.1 |
@@ -85,7 +85,7 @@ One house style for architecture diagrams, in Excalidraw or draw.io: colour by r
 
 <img alt="AWS 3-tier web app in draw.io: official AWS group shapes, house-style cards and role-coloured arrows." src="skills/diagram-style/ports/drawio/examples/aws-3tier.png">
 
-The same house style in draw.io, without the Excalidraw canvas server or an MCP. A Python script writes the `.drawio` (uncompressed XML, diffs in Git), the draw.io CLI exports it, and Claude checks the PNG. AWS uses draw.io's built-in icons and AWS's own subnet colours; GCP embeds the official icons. [Read more →](skills/drawio-diagrams)
+The same house style in draw.io, without the Excalidraw canvas server or an MCP. A Python script writes the `.drawio` (uncompressed XML, diffs in Git), the draw.io CLI exports it, a script checks that everything was drawn and no arrow runs through a card, and Claude checks the PNG. AWS uses draw.io's built-in icons and AWS's own subnet colours; GCP embeds the official icons. [Read more →](skills/drawio-diagrams)
 
 ### browser-select
 
@@ -127,7 +127,7 @@ To edit the skills and have changes take effect immediately, clone the repo and 
 
 ```bash
 git clone https://github.com/stv-io/claude-skills.git ~/code/claude-skills
-for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up agy-delegate; do
+for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style drawio-diagrams md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up agy-delegate; do
   ln -s ~/code/claude-skills/skills/$s ~/.claude/skills/$s
 done
 # Optional: put the CLIs on your PATH
@@ -144,7 +144,7 @@ ln -s ~/code/claude-skills/skills/agy-delegate/bin/agy-delegate ~/.local/bin/agy
 
 Don't run `npx skills add` over these symlinks: it replaces them with copies without asking.
 
-tracker-page, md-toc, docs-sweep, pre-pr-review and confluence-comment have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests) and [confluence-comment's README](skills/confluence-comment/README.md#tests).
+tracker-page, diagram-style's draw.io port, md-toc, docs-sweep, pre-pr-review and confluence-comment have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [the draw.io port's README](skills/diagram-style/ports/drawio/README.md), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests) and [confluence-comment's README](skills/confluence-comment/README.md#tests).
 
 ## License
 
