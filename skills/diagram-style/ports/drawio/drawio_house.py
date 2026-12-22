@@ -59,9 +59,20 @@ class Diagram:
         self.cells = []
         self.origin = {"1": (0, 0)}
         self.boxes = {}
+        self.ids = {"0", "1", "titles"}   # draw.io's root and default layer, and our title layer
+        self.ends = []
 
     # ---- primitives
+    def _claim(self, id_):
+        """draw.io drops the second cell with an id, and every edge with it, without an error."""
+        if id_ in self.ids:
+            raise ValueError(f"id '{id_}' is already used in this diagram")
+        self.ids.add(id_)
+
     def _vertex(self, id_, value, style, x, y, w, h, parent="1", **attrs):
+        self._claim(id_)
+        if parent not in self.origin:
+            raise ValueError(f"'{id_}': no parent '{parent}' (add the zone before what goes in it)")
         px, py = self.origin[parent]
         c = ET.Element("mxCell", id=id_, value=value, style=style, vertex="1", parent=parent, **attrs)
         ET.SubElement(c, "mxGeometry", x=f"{x - px:g}", y=f"{y - py:g}", width=f"{w:g}", height=f"{h:g}",
@@ -143,6 +154,7 @@ class Diagram:
         style = (f"text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;"
                  f"spacingTop=0;spacingBottom=0;strokeColor=none;fillColor={self.fill[id_]};"
                  f"fontFamily={self.T['font']['family_name']};fontSize={size};fontColor={color};fontStyle=0;")
+        self._claim(id_ + "-title")
         self.titles.append((id_ + "-title", title, style, tx - 4, ty, tw, size * self.T["font"]["line_height"]))
         return id_
 
@@ -204,6 +216,8 @@ class Diagram:
     # ---- edges
     def edge(self, id_, src, tgt, role="neutral", dash="solid", secondary=False, label=None,
              exit=None, entry=None, points=(), label_at=0.0, label_dx=8, label_dy=0, both=False):
+        self._claim(id_)
+        self.ends += [(id_, "source", src), (id_, "target", tgt)]
         st = self.S[f"edge.{role}.{dash}" + (".secondary" if secondary else "")]
         if both:
             st += self.S["edge.both_ends"]
@@ -219,6 +233,7 @@ class Diagram:
                 ET.SubElement(arr, "mxPoint", x=f"{px:g}", y=f"{py:g}")
         self.cells.append(c)
         if label:
+            self._claim(id_ + "-label")
             lc = ET.Element("mxCell", id=id_ + "-label", value=label, style=self.S["edge_label"],
                             vertex="1", connectable="0", parent=id_)
             lg = ET.SubElement(lc, "mxGeometry", x=f"{label_at:g}", relative="1", **{"as": "geometry"})
@@ -227,6 +242,7 @@ class Diagram:
         return id_
 
     def free_edge(self, id_, p0, p1, role="neutral", dash="solid", secondary=False, points=(), both=False):
+        self._claim(id_)
         st = self.S[f"edge.{role}.{dash}" + (".secondary" if secondary else "")]
         if both:
             st += self.S["edge.both_ends"]
@@ -243,6 +259,9 @@ class Diagram:
 
     # ---- output
     def write(self, path):
+        lost = [f"edge '{e}' {end} '{ref}'" for e, end, ref in self.ends if ref not in self.ids]
+        if lost:   # checked here, not in edge(), so an edge may come before its cards
+            raise ValueError("not in this diagram: " + ", ".join(lost))
         mx = ET.Element("mxfile", host="Electron", version="29.6.1")
         dg = ET.SubElement(mx, "diagram", name=self.name, id="diagram-1")
         m = ET.SubElement(dg, "mxGraphModel", dx="1200", dy="800", grid="0", gridSize="10", guides="1",
