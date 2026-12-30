@@ -16,6 +16,28 @@ ip-10-0-1-12   Ready   web   m6i.xlarge             error: You must be logged in
 
 It isn't tied to Kubernetes: a check is any command, so it works as well for a pipeline, a database, a server or a URL.
 
+- **It fits the window.** Narrow sections go side by side, wide ones below. What doesn't fit is cut, longest section first, and says so: `… 12 more (--only apps)`. Resizing redraws it.
+- **Errors aren't mistaken for "nothing to report".** An expired login shows as `FAILED` with its message, and is counted at the top.
+- **One slow command doesn't hold up the rest.** Checks run in parallel, each on its own timer and with its own timeout.
+- **You see at once that it's working.** The first screen lists the checks and ticks them off as they answer.
+- **It says where it's looking.** The header shows the cluster, account or host, in red if it isn't the one the script was written for.
+
+## Install
+
+```bash
+npx skills add stv-io/claude-skills --skill watch-script -g
+```
+
+## What you need
+
+- **Python 3.9 or later** (the system one on macOS is enough). Nothing to `pip install`.
+- **bash 3.2 or later** (macOS's own is fine), on macOS or Linux.
+- Whatever the checks call: `kubectl`, `gh`, `aws`, `psql`, `ssh`...
+
+## Use it
+
+Ask for it: *"give me something to watch this rollout myself"*, *"one command to monitor the migration"*, or `/watch-script` followed by what you want to see. Claude writes the script, runs it once to check it, and gives you the command:
+
 ```bash
 green-rollout.sh                # redraw every 10 s until Ctrl-C
 green-rollout.sh 0.5            # twice a second
@@ -24,16 +46,19 @@ green-rollout.sh --once         # one snapshot, uncut; exit code 1 if a check fa
 green-rollout.sh --help         # what this script watches, and examples
 ```
 
-- **It fits the window.** Narrow sections go side by side, wide ones below. What doesn't fit is cut, longest section first, and says so: `… 12 more (--only apps)`. Resizing redraws it.
-- **Errors aren't mistaken for "nothing to report".** An expired login shows as `FAILED` with its message, and is counted at the top.
-- **One slow command doesn't hold up the rest.** Checks run in parallel, each on its own timer and with its own timeout.
-- **You see at once that it's working.** The first screen lists the checks and ticks them off as they answer.
-- **It says where it's looking.** The header shows the cluster, account or host, in red if it isn't the one the script was written for.
+To change it, tell Claude ("add the PDBs") or edit it: the checks are plain bash functions at the top. The rest is [template.sh](template.sh), the same in every script. A script is one file and doesn't need the skill to run, so you can send it to a colleague or keep it in a runbook.
 
-- **Needs:** bash 3.2 or later (macOS's own is fine), Python 3.9 or later, and whatever the checks call. macOS or Linux.
-- **Touches:** writes the script, in the task's notes folder or `~/.claude/watch/`. Claude writes only read-only checks and runs them once; look through them with `--list`.
+## What it touches
 
-The script is one file with no other dependency, so you can send it to a colleague or keep it in a runbook. The checks are plain bash functions at the top; the rest is [template.sh](template.sh), the same in every script.
+- **Writes** the script, in the task's notes folder or `~/.claude/watch/`. It can hold cluster, account and host names, so Claude doesn't commit it unasked.
+- **Runs** the checks once while testing. Claude writes only commands that read; `--list` shows them all.
+- **Network:** only what the checks themselves call.
+
+## Limits
+
+- It doesn't highlight what changed since the last refresh, send alerts, or keep a history.
+- It shows, it doesn't scroll: for a section that was cut, use `--only NAME`, or `--once` for everything.
+- Commands that never end (`logs -f`) can't be a check. Claude uses the last lines instead.
 
 ## Why not an existing tool?
 
@@ -41,6 +66,13 @@ The script is one file with no other dependency, so you can send it to a colleag
 - **[WTF](https://github.com/wtfutil/wtf)** (Go) is the closest maintained match: a dashboard with a widget that runs commands. You place each widget on a grid by hand, a command that hangs isn't stopped, and by default an error shows as `exit status 1` without its message. It's a good choice for a permanent dashboard.
 - **[Sampler](https://github.com/sqshq/sampler)** (Go) draws charts from commands, set up in YAML. Its last release was in 2019.
 - **tmux or [Zellij](https://github.com/zellij-org/zellij)** with one `watch` per pane works well for two or three checks.
+
+## Update or remove
+
+```bash
+npx skills update watch-script -g
+npx skills remove watch-script -g     # scripts it wrote stay until you delete them
+```
 
 ## Tests
 
