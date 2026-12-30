@@ -33,10 +33,18 @@ Paths below: `PORT=~/.claude/skills/diagram-style/ports/drawio`, `HERE=` this sk
    Use `drawio_house.Diagram` (`sys.path.insert(0, PORT)`). Coordinates are absolute page px; the
    builder converts to draw.io's parent-relative geometry, so nesting never changes the maths.
 3. **Run and export:** `python3 <name>.py && $PORT/render.sh <name>` writes `<name>.png` (scale 2)
-   and `<name>.svg` (40px border).
-4. **Look at the PNG** (Read it). Check: labels clear of borders and icons, arrows not crossing text,
-   no jogs where a line should be straight (align the two cards' centres), title states the conclusion,
-   legend lists only what's used. Fix coordinates in the script, re-run. Budget ~4 rounds.
+   and `<name>.svg` (40px border), then checks the SVG with `check_render.py`. Fix every line it prints
+   before looking at the picture:
+   - `E-…` (exit 1): something isn't drawn: a duplicate id, an arrow to a missing card, an icon name
+     draw.io doesn't know, or an old SVG.
+   - `W-THROUGH-CARD`, `W-KINK`: an arrow runs through a card, or has a small step where it should be
+     straight. If one is intended, say so when you hand over.
+   The builder itself stops with a `ValueError` on a duplicate id or an arrow to a missing card.
+4. **Look at the PNG** (Read it): the check knows nothing about text or meaning. Check: labels clear of borders and icons, arrows not crossing text,
+   title states the conclusion,
+   legend lists only what's used. Fix coordinates in the script, re-run.
+   **Stop after 2 rounds of fixes on your own**: show the PNG and list what is still wrong, rather than
+   keep nudging. Rounds the user asks for don't count.
 5. **Hand over:** give the user the PNG and `open -a draw.io <name>.drawio` for editing.
    Commit all four files (`.py`, `.drawio`, `.png`, `.svg`).
 
@@ -49,7 +57,7 @@ from then on (say which in the commit) and edit its XML directly, with style str
 - **AWS:** draw.io's built-in `mxgraph.aws4.*`. In a card: `icon=("ec2", "compute")` (name, AWS
   category for the official fill colour). Find names with `$HERE/scripts/find_shape.py --lib aws4 <word>`,
   which reads them from the installed app, so they match the renderer. Never guess a name: an unknown
-  shape renders as an empty box with no error.
+  shape exports as an empty box with no error from draw.io (`check_render.py` reports it as `E-EMPTY-ICON`).
 - **GCP:** `icon=("google-kubernetes-engine", "gcp")` embeds the official SVG as a data URI. Slugs are the
   icon set's file names (`ls $GCP_ICONS_DIR/svg`, or `gcp-diagrams`' `excalidraw/icon_payload.py --provider gcp --search`).
   draw.io's own GCP shapes are the 2019 `gcp2` set plus ~45 `gcp3` category icons: no Cloud NAT, NCC or

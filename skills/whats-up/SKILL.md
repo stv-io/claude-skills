@@ -1,6 +1,6 @@
 ---
 name: whats-up
-description: Catch the user up on the current Claude Code session when they have lost the thread — what it is about, where it stands, what comes next, and what Claude needs from them — checked against git and live state, not from memory. Use for "/whats-up", "what's up", "catch me up", "where are we", "what were we doing", "remind me what this is", "what's the status", "what do you need from me", or when the user comes back to a session after a break and seems lost. Read-only: it starts no work.
+description: Catch the user up on the current Claude Code session when they have lost the thread — what it is about, where it stands, what comes next, and what Claude needs from them — checked against git and live state, not from memory. Use for "/whats-up", "what's up", "catch me up", "where are we", "what were we doing", "remind me what this is", "what's the status", "what do you need from me", or when the user comes back to a session after a break and seems lost. Read-only, it starts no work.
 ---
 
 # whats-up
