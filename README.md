@@ -2,7 +2,7 @@
 
 [![skills.sh](https://skills.sh/b/stv-io/claude-skills)](https://skills.sh/stv-io/claude-skills)
 
-Fourteen Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, handing tasks to a Gemini agent, and the chores around them. MIT licensed.
+Fifteen Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, handing tasks to a Gemini agent, watching a rollout with one command, and the chores around them. MIT licensed.
 
 ## Skills
 
@@ -22,8 +22,9 @@ Fourteen Claude Code skills I use every day: a live status page for long agent r
 | [whats-up](skills/whats-up) | You come back to a long session and have lost the thread. Claude answers what it's about, where it stands, what's next and what it needs from you, checked against git rather than memory. | any | git; `gh` optional | nothing (read-only) |
 | [wrap-up](skills/wrap-up) | A clean stop before `/exit`: uncommitted and unpushed work settled with you, checks run, loose ends and next steps listed, a summary left in the chat. **Discards only after you type `discard`.** | any | git; `gh` optional | commits you approve; nothing pushed unasked |
 | [agy-delegate](skills/agy-delegate) | Claude hands a self-contained task to a Gemini agent through Google's Antigravity CLI, then checks the diff itself. A script catches runs that report success but did nothing. **`agy` runs without permission prompts.** | macOS | bash, jq, git, [agy](https://antigravity.google/docs/cli/install) | `agy` edits files in a separate git worktree and runs commands; sends what it reads to Google |
+| [watch-script](skills/watch-script) | You want to watch a rollout, a pipeline or a server yourself. Claude writes one read-only script that runs all the commands and redraws them on one screen, tests it, and gives you one line to run. | macOS, Linux | bash, Python 3 | writes the script; runs its read-only checks once |
 
-None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; confluence-comment, which calls the REST API of the Confluence sites you configure; and agy-delegate, which runs `agy`, and that sends the brief and the files it reads to Google.
+None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; confluence-comment, which calls the REST API of the Confluence sites you configure; agy-delegate, which runs `agy`, and that sends the brief and the files it reads to Google; and watch-script, whose scripts run the commands you asked for, such as `kubectl` or `gh`.
 
 ## Install (30 seconds)
 
@@ -121,13 +122,17 @@ One Markdown file per comment, with a few lines on top saying where it goes: an 
 
 Claude writes a brief, runs `agy` headless in the background, then reads the diff and reruns the tests before reporting. Edits only run in a separate git worktree, research runs are flagged if they change files, and denied actions, timeouts and empty answers are reported as problems even when `agy` says `SUCCESS`. It skips `agy`'s permission prompts, so use it where you'd trust an agent. [Read more →](skills/agy-delegate)
 
+### watch-script
+
+Instead of ten commands in ten terminals, one script: every check runs in parallel with its own timeout, narrow sections sit side by side so it all fits the window, and anything cut says so. An expired login shows as `FAILED` with its message, not as an empty section. The header names the cluster, account or host, in red if it's the wrong one. Any command works, not only `kubectl`. [Read more →](skills/watch-script)
+
 ## Hacking on these
 
 To edit the skills and have changes take effect immediately, clone the repo and symlink the folders instead of installing copies:
 
 ```bash
 git clone https://github.com/stv-io/claude-skills.git ~/code/claude-skills
-for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style drawio-diagrams md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up agy-delegate; do
+for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style drawio-diagrams md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up agy-delegate watch-script; do
   ln -s ~/code/claude-skills/skills/$s ~/.claude/skills/$s
 done
 # Optional: put the CLIs on your PATH
@@ -144,7 +149,7 @@ ln -s ~/code/claude-skills/skills/agy-delegate/bin/agy-delegate ~/.local/bin/agy
 
 Don't run `npx skills add` over these symlinks: it replaces them with copies without asking.
 
-tracker-page, diagram-style's draw.io port, md-toc, docs-sweep, pre-pr-review and confluence-comment have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [the draw.io port's README](skills/diagram-style/ports/drawio/README.md), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests) and [confluence-comment's README](skills/confluence-comment/README.md#tests).
+tracker-page, diagram-style's draw.io port, md-toc, docs-sweep, pre-pr-review, confluence-comment and watch-script have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [the draw.io port's README](skills/diagram-style/ports/drawio/README.md), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests), [confluence-comment's README](skills/confluence-comment/README.md#tests) and [watch-script's README](skills/watch-script/README.md#tests).
 
 ## License
 
