@@ -2,13 +2,14 @@
 
 [![skills.sh](https://skills.sh/b/stv-io/claude-skills)](https://skills.sh/stv-io/claude-skills)
 
-Sixteen Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, handing tasks to a Gemini agent, watching a rollout with one command, and the chores around them. MIT licensed.
+Seventeen Claude Code skills I use every day: a live status page for long agent runs, driving a sequence one approved step at a time, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, handing tasks to a Gemini agent, watching a rollout with one command, and the chores around them. MIT licensed.
 
 ## Skills
 
 | Skill | What it solves | Platform | Needs | Touches |
 |---|---|---|---|---|
 | [tracker-page](skills/tracker-page) | Long agent runs lose their state in the chat. Claude keeps it in one file and shows it as a live page on localhost, with comments you can leave for later. | macOS, Linux | Python 3 | writes a tracker folder in your project; serves 127.0.0.1 |
+| [step-by-step](skills/step-by-step) | Work that must happen in order (a migration, a rollout, a runbook). Claude proposes one step, waits for your go, runs it or hands you the command, and prints what happened and what's next. **Runs nothing that changes things without a go for that step.** | macOS, Linux | Python 3, bash; tracker-page optional | writes a run folder you choose; runs the commands you approve |
 | [mac-disk-cleanup](skills/mac-disk-cleanup) | A full disk, cleaned one approved and measured step at a time. **Deletes files after you approve each step.** | **macOS only** | Python 3, [dust](https://github.com/bootandy/dust), tracker-page | writes `~/disk-cleanup-tracker/`; deletes what you approve |
 | [worktree-cleanup](skills/worktree-cleanup) | Git worktrees pile up. Claude lists which ones are safe to remove and why, checked against the remote and merged PRs. **Removes only the ones you name.** | macOS, Linux | Python 3, git 2.38+, lsof; `gh`, `glab` or `bkt` optional | writes a report to `~/.local/state/worktree-cleanup/`; removes what you approve |
 | [session-export](skills/session-export) | Share a Claude Code session as clean Markdown, not a terminal dump. Credential masking is best-effort. | any | Python 3 | reads your session transcripts; writes the file you name |
@@ -25,7 +26,7 @@ Sixteen Claude Code skills I use every day: a live status page for long agent ru
 | [agy-delegate](skills/agy-delegate) | Claude hands a self-contained task to a Gemini agent through Google's Antigravity CLI, then checks the diff itself. A script catches runs that report success but did nothing. **`agy` runs without permission prompts.** | macOS | bash, jq, git, [agy](https://antigravity.google/docs/cli/install) | `agy` edits files in a separate git worktree and runs commands; sends what it reads to Google |
 | [watch-script](skills/watch-script) | You want to watch a rollout, a pipeline or a server yourself. Claude writes one read-only script that runs all the commands and redraws them on one screen, tests it, and gives you one line to run. | macOS, Linux | bash, Python 3 | writes the script; runs its read-only checks once |
 
-None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; worktree-cleanup, which asks each repo's remote for its branches and `gh`, `glab` or `bkt` for its PRs; confluence-comment, which calls the REST API of the Confluence sites you configure; agy-delegate, which runs `agy`, and that sends the brief and the files it reads to Google; and watch-script, whose scripts run the commands you asked for, such as `kubectl` or `gh`.
+None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; worktree-cleanup, which asks each repo's remote for its branches and `gh`, `glab` or `bkt` for its PRs; step-by-step, which runs the commands you approve; confluence-comment, which calls the REST API of the Confluence sites you configure; agy-delegate, which runs `agy`, and that sends the brief and the files it reads to Google; and watch-script, whose scripts run the commands you asked for, such as `kubectl` or `gh`.
 
 ## Install (30 seconds)
 
@@ -58,6 +59,10 @@ npx skills remove session-export -g         # one skill
 </picture>
 
 A live local page for a long task, driven by one `status.json` that Claude updates after every step: phases, statuses, blockers, decisions for you, links, an activity log. Leave comments on any item and press **Send to Claude**. It also builds side-by-side review pages (before/after, Approve/Hold) for approving content in batches. [Read more →](skills/tracker-page)
+
+### step-by-step
+
+For a sequence that must go in order with a person saying "go" between steps. Each step is proposed with what it changes, how to undo it and how it will be checked, and nothing runs until you approve that step. Claude runs it or hands you a `! command` line and reads the output; a failed step or check stops the run until you choose retry, fix or skip. The state lives in a folder, so a run survives a new session, and `--tracker` shows it as a live tracker-page. [Read more →](skills/step-by-step)
 
 ### mac-disk-cleanup
 
@@ -137,7 +142,7 @@ To edit the skills and have changes take effect immediately, clone the repo and 
 
 ```bash
 git clone https://github.com/stv-io/claude-skills.git ~/code/claude-skills
-for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup worktree-cleanup diagram-style drawio-diagrams md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up agy-delegate watch-script; do
+for s in tracker-page step-by-step browser-select claude-usage session-export mac-disk-cleanup worktree-cleanup diagram-style drawio-diagrams md-toc docs-sweep pre-pr-review confluence-comment whats-up wrap-up agy-delegate watch-script; do
   ln -s ~/code/claude-skills/skills/$s ~/.claude/skills/$s
 done
 # Optional: put the CLIs on your PATH
@@ -155,7 +160,7 @@ ln -s ~/code/claude-skills/skills/agy-delegate/bin/agy-delegate ~/.local/bin/agy
 
 Don't run `npx skills add` over these symlinks: it replaces them with copies without asking.
 
-tracker-page, worktree-cleanup, diagram-style's draw.io port, md-toc, docs-sweep, pre-pr-review, confluence-comment and watch-script have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [worktree-cleanup's README](skills/worktree-cleanup/README.md#tests), [the draw.io port's README](skills/diagram-style/ports/drawio/README.md), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests), [confluence-comment's README](skills/confluence-comment/README.md#tests) and [watch-script's README](skills/watch-script/README.md#tests).
+tracker-page, step-by-step, worktree-cleanup, diagram-style's draw.io port, md-toc, docs-sweep, pre-pr-review, confluence-comment and watch-script have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [worktree-cleanup's README](skills/worktree-cleanup/README.md#tests), [step-by-step's README](skills/step-by-step/README.md#tests), [the draw.io port's README](skills/diagram-style/ports/drawio/README.md), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests), [confluence-comment's README](skills/confluence-comment/README.md#tests) and [watch-script's README](skills/watch-script/README.md#tests).
 
 ## License
 
