@@ -77,7 +77,8 @@ Sizes are what `dust` reports as allocated. They are not a promise of free space
 - **Before deleting:** mention the ignored files it lists (`.env`, outputs), because git does not hold them.
 
 **Linked worktrees**
-- **Remove** with `git worktree remove <path>`. Never `rm` a worktree or its parent checkout.
+- **Find them** with the [`worktree-cleanup`](../../worktree-cleanup) skill, if installed. It lists which worktrees are safe to remove and how big they are, and removes the approved ones after checking each again.
+- **Without it, remove** with `git worktree remove <path>`. Never `rm` a worktree or its parent checkout.
 
 **Large `.git`** (loose objects)
 1. `git gc --prune=never` packs everything and deletes nothing (3.5 → 2.2 GiB in one run).
