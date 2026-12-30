@@ -8,6 +8,7 @@
 
 - **AWS:** draw.io's built-in `mxgraph.aws4` icons and group shapes, with AWS's own VPC and subnet colours. `scripts/find_shape.py` looks shape names up in the installed app, so a name is never guessed.
 - **GCP:** the official Google Cloud icons embedded in the file (draw.io's own GCP shapes are the 2019 set), inside cloud, project, region, VPC and zone boundaries.
+- **Checked after every export:** a script compares the SVG with the `.drawio` and reports cards or arrows that weren't drawn, icons draw.io doesn't know, and arrows that run through a card. draw.io itself reports none of these.
 - **The house style** from [diagram-style](../diagram-style): colour by role, one font, the title states the conclusion.
 - **Plain files:** the script is the source, and the `.drawio` is uncompressed XML that diffs in Git and opens in draw.io desktop or [app.diagrams.net](https://app.diagrams.net).
 

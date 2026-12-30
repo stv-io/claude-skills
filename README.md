@@ -2,7 +2,7 @@
 
 [![skills.sh](https://skills.sh/b/stv-io/claude-skills)](https://skills.sh/stv-io/claude-skills)
 
-Fifteen Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, handing tasks to a Gemini agent, and the chores around them. MIT licensed.
+Sixteen Claude Code skills I use every day: a live status page for long agent runs, a house style for diagrams, catching up on a session and wrapping it up, reviewing a PR or a batch of Confluence comments before anyone else sees them, handing tasks to a Gemini agent, watching a rollout with one command, and the chores around them. MIT licensed.
 
 ## Skills
 
@@ -13,7 +13,7 @@ Fifteen Claude Code skills I use every day: a live status page for long agent ru
 | [session-export](skills/session-export) | Share a Claude Code session as clean Markdown, not a terminal dump. Credential masking is best-effort. | any | Python 3 | reads your session transcripts; writes the file you name |
 | [claude-usage](skills/claude-usage) | Claude checks your 5-hour and weekly plan usage before starting something expensive. **Needs a one-line status-line hook.** | macOS, Linux | bash, jq 1.6+ | writes `~/.claude/usage-cache.json` |
 | [diagram-style](skills/diagram-style) | Diagrams Claude draws look like one consistent set instead of a different sketch each time: colour by role, one font, title as the conclusion. | any | Python 3; an [Excalidraw canvas](https://github.com/yctimlin/mcp_excalidraw) or [draw.io desktop](https://www.drawio.com) (via drawio-diagrams) | writes the figures you ask for |
-| [drawio-diagrams](skills/drawio-diagrams) | Editable draw.io diagrams with no canvas server: Claude writes a short script, exports a PNG with the draw.io CLI and checks it. Official AWS and GCP icons, AWS's own subnet colours, the diagram-style look. | macOS, Linux | Python 3, [draw.io desktop](https://www.drawio.com) (or Docker), diagram-style | writes the figures you ask for |
+| [drawio-diagrams](skills/drawio-diagrams) | Editable draw.io diagrams with no canvas server: Claude writes a short script, exports a PNG with the draw.io CLI and checks it. A script reports what draw.io doesn't: missing cards or arrows, unknown icons, arrows through cards. Official AWS and GCP icons, AWS's own subnet colours, the diagram-style look. | macOS, Linux | Python 3, [draw.io desktop](https://www.drawio.com) (or Docker), diagram-style | writes the figures you ask for |
 | [md-toc](skills/md-toc) | Long Markdown documents get a TL;DR, a summary and a table of contents whose links work, on GitHub and in viewers that don't make heading ids (mdserve). Every in-page link is checked. | any | Python 3; `gh` for the optional GitHub check | rewrites the Markdown file you point it at |
 | [docs-sweep](skills/docs-sweep) | Before a change becomes a PR, Claude sweeps the whole repo's docs for everything the change made stale, not only the lines the diff touched. A script finds removed values still mentioned, paths that no longer exist, broken links, and counts or versions in prose that disagree with the repo. | any | Python 3, git | nothing by itself; Claude edits the docs it finds stale |
 | [prove-it](skills/prove-it) | Claude uses a change the way a user would, with and without it, and reports each claim as proven, failed or not proven. A script refuses "proven" when both sides gave the same answer. Terraform is planned, never applied. **Runs only when you invoke it.** | any | Python 3, git; the tools your change uses, e.g. Terraform, or Helm, kind and Docker | writes a report inside the git folder; starts and removes a local `kind` cluster |
@@ -23,8 +23,9 @@ Fifteen Claude Code skills I use every day: a live status page for long agent ru
 | [whats-up](skills/whats-up) | You come back to a long session and have lost the thread. Claude answers what it's about, where it stands, what's next and what it needs from you, checked against git rather than memory. | any | git; `gh` optional | nothing (read-only) |
 | [wrap-up](skills/wrap-up) | A clean stop before `/exit`: uncommitted and unpushed work settled with you, checks run, loose ends and next steps listed, a summary left in the chat. **Discards only after you type `discard`.** | any | git; `gh` optional | commits you approve; nothing pushed unasked |
 | [agy-delegate](skills/agy-delegate) | Claude hands a self-contained task to a Gemini agent through Google's Antigravity CLI, then checks the diff itself. A script catches runs that report success but did nothing. **`agy` runs without permission prompts.** | macOS | bash, jq, git, [agy](https://antigravity.google/docs/cli/install) | `agy` edits files in a separate git worktree and runs commands; sends what it reads to Google |
+| [watch-script](skills/watch-script) | You want to watch a rollout, a pipeline or a server yourself. Claude writes one read-only script that runs all the commands and redraws them on one screen, tests it, and gives you one line to run. | macOS, Linux | bash, Python 3 | writes the script; runs its read-only checks once |
 
-None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; prove-it, whose Terraform plans and Helm installs reach whatever your code points at; confluence-comment, which calls the REST API of the Confluence sites you configure; and agy-delegate, which runs `agy`, and that sends the brief and the files it reads to Google.
+None of them use the network themselves, except md-toc's opt-in `--github` check, which sends the file to GitHub's Markdown API; whats-up and wrap-up, which ask `gh` about the branch's PR when `gh` is installed; prove-it, whose Terraform plans and Helm installs reach whatever your code points at; confluence-comment, which calls the REST API of the Confluence sites you configure; agy-delegate, which runs `agy`, and that sends the brief and the files it reads to Google; and watch-script, whose scripts run the commands you asked for, such as `kubectl` or `gh`.
 
 ## Install (30 seconds)
 
@@ -86,7 +87,7 @@ One house style for architecture diagrams, in Excalidraw or draw.io: colour by r
 
 <img alt="AWS 3-tier web app in draw.io: official AWS group shapes, house-style cards and role-coloured arrows." src="skills/diagram-style/ports/drawio/examples/aws-3tier.png">
 
-The same house style in draw.io, without the Excalidraw canvas server or an MCP. A Python script writes the `.drawio` (uncompressed XML, diffs in Git), the draw.io CLI exports it, and Claude checks the PNG. AWS uses draw.io's built-in icons and AWS's own subnet colours; GCP embeds the official icons. [Read more →](skills/drawio-diagrams)
+The same house style in draw.io, without the Excalidraw canvas server or an MCP. A Python script writes the `.drawio` (uncompressed XML, diffs in Git), the draw.io CLI exports it, a script checks that everything was drawn and no arrow runs through a card, and Claude checks the PNG. AWS uses draw.io's built-in icons and AWS's own subnet colours; GCP embeds the official icons. [Read more →](skills/drawio-diagrams)
 
 ### browser-select
 
@@ -126,13 +127,17 @@ One Markdown file per comment, with a few lines on top saying where it goes: an 
 
 Claude writes a brief, runs `agy` headless in the background, then reads the diff and reruns the tests before reporting. Edits only run in a separate git worktree, research runs are flagged if they change files, and denied actions, timeouts and empty answers are reported as problems even when `agy` says `SUCCESS`. It skips `agy`'s permission prompts, so use it where you'd trust an agent. [Read more →](skills/agy-delegate)
 
+### watch-script
+
+Instead of ten commands in ten terminals, one script: every check runs in parallel with its own timeout, narrow sections sit side by side so it all fits the window, and anything cut says so. An expired login shows as `FAILED` with its message, not as an empty section. The header names the cluster, account or host, in red if it's the wrong one. Any command works, not only `kubectl`. [Read more →](skills/watch-script)
+
 ## Hacking on these
 
 To edit the skills and have changes take effect immediately, clone the repo and symlink the folders instead of installing copies:
 
 ```bash
 git clone https://github.com/stv-io/claude-skills.git ~/code/claude-skills
-for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style md-toc docs-sweep prove-it pre-pr-review confluence-comment whats-up wrap-up agy-delegate; do
+for s in tracker-page browser-select claude-usage session-export mac-disk-cleanup diagram-style drawio-diagrams md-toc docs-sweep prove-it pre-pr-review confluence-comment whats-up wrap-up agy-delegate watch-script; do
   ln -s ~/code/claude-skills/skills/$s ~/.claude/skills/$s
 done
 # Optional: put the CLIs on your PATH
@@ -150,7 +155,7 @@ ln -s ~/code/claude-skills/skills/agy-delegate/bin/agy-delegate ~/.local/bin/agy
 
 Don't run `npx skills add` over these symlinks: it replaces them with copies without asking.
 
-tracker-page, md-toc, docs-sweep, pre-pr-review and confluence-comment have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests) and [confluence-comment's README](skills/confluence-comment/README.md#tests).
+tracker-page, diagram-style's draw.io port, md-toc, docs-sweep, prove-it, pre-pr-review, confluence-comment and watch-script have tests (`uv` is all you need); see [tracker-page's SKILL.md](skills/tracker-page/SKILL.md#changing-the-scripts), [the draw.io port's README](skills/diagram-style/ports/drawio/README.md), [md-toc's README](skills/md-toc/README.md#tests), [docs-sweep's README](skills/docs-sweep/README.md#tests), [prove-it's README](skills/prove-it/README.md#tests), [pre-pr-review's README](skills/pre-pr-review/README.md#tests), [confluence-comment's README](skills/confluence-comment/README.md#tests) and [watch-script's README](skills/watch-script/README.md#tests).
 
 ## License
 

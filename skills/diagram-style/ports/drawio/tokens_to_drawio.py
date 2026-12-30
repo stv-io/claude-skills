@@ -32,8 +32,8 @@ AWS_GROUP_ICON = {  # house zone kind -> official draw.io AWS4 group icon (grIco
     "cloud": "mxgraph.aws4.group_aws_cloud",
     "region": "mxgraph.aws4.group_region",
     "vpc": "mxgraph.aws4.group_vpc2",
-    "public_subnet": "mxgraph.aws4.group_public_subnet",
-    "private_subnet": "mxgraph.aws4.group_private_subnet",
+    "public_subnet": "mxgraph.aws4.group_security_group",    # the padlock, as in draw.io's own subnet templates
+    "private_subnet": "mxgraph.aws4.group_security_group",
     "asg": "mxgraph.aws4.group_auto_scaling_group",
     "account": "mxgraph.aws4.group_account",
     "security_group": "mxgraph.aws4.group_security_group",
