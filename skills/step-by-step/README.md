@@ -70,6 +70,15 @@ The readout after each step:
 
 `run` refuses a step that changes something unless it gets `--approved` with your words. It also refuses a step that isn't the current one, and steps that are yours to run.
 
+## Tests
+
+```bash
+cd skills/step-by-step/tests
+uv run --no-project --with pytest pytest -q
+```
+
+The tracker test runs against the `tracker-page` skill in this repo.
+
 ## Triggers
 
 `/step-by-step`, "step by step", "one step at a time", "walk me through it and wait for me", "run this runbook", "stop after each step".
