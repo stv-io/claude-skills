@@ -7,6 +7,9 @@ on:
     branches: [main]
     paths: ['skills/tracker-page/**', '.github/workflows/tracker-page.yml']
 
+permissions:
+  contents: read
+
 jobs:
   # The scripts promise to run on macOS's system Python 3.9; browser tests skip here.
   python-3-9:

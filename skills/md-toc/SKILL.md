@@ -76,6 +76,6 @@ The anchor names follow GitHub's rules (github-slugger), so GitHub, GitLab, VS C
 These still won't work:
 
 - **Viewers that strip raw HTML**, such as Bitbucket, which also prefixes its own ids with `markdown-header-`. If the doc lives there, say so. Don't hand-patch the anchors.
-- **PDF via pm-render or markdown-to-pdf**: the anchors work if the converter keeps HTML ids. Check one link in the output.
+- **PDF converters**: the anchors work if the converter keeps HTML ids. Check one link in the output.
 
 If headings change later, run `md-toc FILE` again. The TOC and the anchors are regenerated, and the check catches any body link that still points at the old heading text.

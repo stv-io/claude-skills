@@ -14,9 +14,9 @@ background: Claude writes the script, runs it, exports, looks at the PNG, adjust
 - draw.io desktop: `brew install --cask drawio` (gives the `drawio` CLI). Without it, `render.sh`
   falls back to the `rlespinasse/drawio-desktop-headless` Docker image (fonts become Liberation Sans).
 - Python 3, standard library only.
-- GCP icons only: the official Google Cloud icon set, fetched by
-  [stv-io/cloud-diagrams](https://github.com/stv-io/cloud-diagrams) (`make icons`). Found through
-  `GCP_ICONS_DIR` (its `icons/gcp`), or else the checkout behind the installed `gcp-diagrams` skill.
+- GCP icons only: the official Google Cloud icon set as `svg/<slug>.svg`, downloaded from
+  [Google's icon page](https://cloud.google.com/icons). Found through `GCP_ICONS_DIR` (the folder
+  that holds `svg/`), or else the checkout behind the `gcp-diagrams` skill, if you have it.
   AWS icons are built into draw.io.
 
 Paths below: `PORT=~/.claude/skills/diagram-style/ports/drawio`, `HERE=` this skill's folder.
