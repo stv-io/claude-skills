@@ -33,3 +33,12 @@ Git and Python 3.9+, plus whatever the change uses: `terraform`, `tofu` or `terr
 Reports go to `prove-it/` inside the repo's git folder, so they're never committed. In a linked worktree, they go when the worktree does.
 
 It's different from `pre-pr-review`, where you read the diff, and `docs-sweep`, which checks the docs. Neither runs the change.
+
+## Tests
+
+```bash
+cd skills/prove-it/tests
+uv run --no-project --with pytest pytest -q
+```
+
+Each test builds a throwaway git repo. `kind` itself isn't exercised.
