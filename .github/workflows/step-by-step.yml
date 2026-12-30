@@ -7,11 +7,15 @@ on:
     branches: [main]
     paths: ['skills/step-by-step/**', 'skills/tracker-page/scripts/**', '.github/workflows/step-by-step.yml']
 
+permissions:
+  contents: read
+
 jobs:
   # The script promises to run on macOS's system Python 3.9; the tracker test uses the sibling tracker-page.
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix: { python: ['3.9', '3.15'] }
     defaults: { run: { working-directory: skills/step-by-step/tests } }
     steps:

@@ -59,7 +59,7 @@ The readout looks like this:
 ▶ 3. Log in to the prod account (waiting for your go)
 · 4. Tell the on-call channel
 
-**Just happened** (2026-12-21 15:53:54 UTC): Step 2 done, check passed: Apply the upgrade (report: reports/20261221T155354Z-step2.txt)
+**Just happened** (2026-12-21 15:53:54 UTC): Step 3 proposed: Log in to the prod account
 
 **Now:** step 3, Log in to the prod account: you run `! aws sso login --sso-session prod`.
 ```
@@ -67,7 +67,7 @@ The readout looks like this:
 ## 3. When a step goes wrong
 
 - **It failed** (non-zero exit or a failed check): it stays `failed`, and `next` refuses to move past it. Show the end of the report and say what you think happened. Offer: retry (`run` again after a fresh go), add a fix step before it (`add --at N`), or skip it (`skip N --reason`). The user chooses. Never carry on past a failure on your own.
-- **The plan was wrong:** insert steps with `add --at N` (only at or after the current step; history stays put) and say so in the readout. Skip a step only with a reason the user gave or agreed to.
+- **The plan was wrong:** insert steps with `add --at N` (only at or after the current step, and never ahead of one that is running or handed off; history stays put) and say so in the readout. Skip a step only with a reason the user gave or agreed to.
 - **A command is denied** by a permission rule or needs sudo: don't find another way to run it. Turn it into a handoff, give the `! …` line, and let the user decide.
 - **The user steers mid-run** (a chat message, a tracker comment): act on it before the next step, and record it with `steps.py note`.
 

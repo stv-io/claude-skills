@@ -2,6 +2,7 @@ import json
 import pathlib
 import subprocess
 import sys
+import time
 
 STEPS = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "steps.py"
 
@@ -71,6 +72,7 @@ def test_failed_check_blocks_next(tmp_path):
     sh("init", d, "--title", "T", "--cwd", tmp_path)
     sh("add", d, "--title", "Bad", "--run", "true", "--check", "false")
     sh("add", d, "--title", "After", "--run", "true", "--readonly")
+    sh("next", d)
     r = sh("run", d, 1, "--approved", "go", ok=False)
     assert r.returncode == 1 and "check failed" in r.stdout
     r = sh("next", d, ok=False)
@@ -110,3 +112,63 @@ def test_tracker_mirror(tmp_path):
     items = {i["id"]: i for i in json.loads((d / "status.json").read_text())["items"]}
     assert items["1"]["status"] == "done"
     assert (d / "index.html").exists()
+
+
+def test_insert_never_renumbers_a_step_in_flight(tmp_path):
+    d = tmp_path / "run"
+    sh("init", d, "--title", "T", "--cwd", tmp_path)
+    sh("add", d, "--title", "Slow", "--run", "touch started; while [ ! -f go ]; do sleep 0.05; done")
+    sh("next", d)
+    p = subprocess.Popen([sys.executable, str(STEPS), "run", str(d), "1", "--approved", "go"], stdout=subprocess.DEVNULL)
+    try:
+        for _ in range(200):
+            if (tmp_path / "started").exists():
+                break
+            time.sleep(0.05)
+        assert "already running" in sh("run", d, 1, "--approved", "go", ok=False).stderr
+        r = sh("add", d, "--title", "Ahead", "--run", "true", "--at", 1, ok=False)
+        assert r.returncode != 0 and "step 1, which is running" in r.stderr
+        sh("add", d, "--title", "Login", "--handoff", "aws sso login", "--at", 2)
+    finally:
+        (tmp_path / "go").touch()
+        p.wait(timeout=20)
+    assert [(s["title"], s["status"]) for s in state(d)["steps"]] == [("Slow", "done"), ("Login", "todo")]
+    sh("record", d, 2, "--result", "handed-off")
+    assert "handed-off" in sh("add", d, "--title", "Ahead", "--run", "true", "--at", 2, ok=False).stderr
+    sh("record", d, 2, "--result", "failed")
+    sh("add", d, "--title", "Fix first", "--run", "true", "--at", 2)
+
+
+def test_run_needs_the_card_shown_first(tmp_path):
+    d = plan(tmp_path)
+    sh("run", d, 1)
+    assert "hasn't been proposed" in sh("run", d, 2, "--approved", "yes", ok=False).stderr
+    sh("next", d)
+    sh("add", d, "--title", "Fix first", "--run", "true", "--at", 2)  # step 2 is now another command
+    assert "hasn't been proposed" in sh("run", d, 2, "--approved", "yes", ok=False).stderr
+    assert not (tmp_path / "out.txt").exists() and state(d)["steps"][2]["status"] == "todo"
+
+
+def test_record_keeps_order_and_wants_evidence(tmp_path):
+    d = plan(tmp_path)
+    assert "not the current step (1)" in sh("record", d, 3, "--result", "done", ok=False).stderr
+    assert "--note" in sh("record", d, 1, "--result", "done", ok=False).stderr
+    sh("record", d, 1, "--result", "failed", "--note", "looked wrong")
+    assert "--note" in sh("record", d, 1, "--result", "done", ok=False).stderr
+    assert "\u2705 1. Look: user saw hello" in sh("record", d, 1, "--result", "done", "--note", "user saw hello").stdout
+    assert "already done" in sh("record", d, 1, "--result", "failed", ok=False).stderr
+
+
+def test_pipe_failure_binary_output_and_missing_folder(tmp_path):
+    d = tmp_path / "run"
+    assert "not a folder" in sh("init", d, "--title", "T", "--cwd", tmp_path / "nope", ok=False).stderr
+    work = tmp_path / "work"
+    work.mkdir()
+    sh("init", d, "--title", "T", "--cwd", work)
+    sh("add", d, "--title", "Bytes", "--run", "printf '\\377\\376ok\\n'", "--readonly")
+    sh("add", d, "--title", "Pipe", "--run", "false | cat", "--readonly")
+    assert "ok" in sh("run", d, 1).stdout
+    work.rmdir()
+    assert "is gone" in sh("run", d, 2, ok=False).stderr and state(d)["steps"][1]["status"] == "todo"
+    work.mkdir()
+    assert sh("run", d, 2, ok=False).returncode == 1 and state(d)["steps"][1]["status"] == "failed"

@@ -50,7 +50,7 @@ The readout after each step:
 ▶ 3. Log in to the prod account (waiting for your go)
 · 4. Tell the on-call channel
 
-**Just happened** (2026-12-21 15:53:54 UTC): Step 2 done, check passed: Apply the upgrade (report: reports/20261221T155354Z-step2.txt)
+**Just happened** (2026-12-21 15:53:54 UTC): Step 3 proposed: Log in to the prod account
 
 **Now:** step 3, Log in to the prod account: you run `! aws sso login --sso-session prod`.
 ```
@@ -68,7 +68,7 @@ The readout after each step:
 | `record <dir> N --result handed-off\|done\|failed [--note T] [--output F]` | for steps you run or do by hand |
 | `skip <dir> N --reason T` · `note <dir> N T` · `status <dir>` | the rest |
 
-`run` refuses a step that changes something unless it gets `--approved` with your words. It also refuses a step that isn't the current one, and steps that are yours to run.
+`run` refuses a step that changes something unless it gets `--approved` with your words. It also refuses a step that wasn't proposed with `next`, that is already running, that isn't the current one, or that is yours to run. `record` keeps the same order, never reopens a finished step, and wants a `--note` with the evidence to call a failed step, or one of Claude's, done. `--out-of-order` lifts the order rule for a step you ask for. Commands run in `bash` with `pipefail`, so a failure early in a pipe counts.
 
 ## Tests
 
