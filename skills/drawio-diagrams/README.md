@@ -23,7 +23,7 @@ brew install --cask drawio
 
 - **draw.io desktop** (`brew install --cask drawio`) for the `drawio` export CLI. Without it, the export falls back to the `rlespinasse/drawio-desktop-headless` Docker image.
 - **Python 3** (standard library only) and the **diagram-style** skill, whose `ports/drawio` folder holds the builder.
-- For GCP only: the official Google Cloud icons as SVG files, in `$GCP_ICONS_DIR/svg/<slug>.svg`: run `make icons` in [stv-io/cloud-diagrams](https://github.com/stv-io/cloud-diagrams) and point `GCP_ICONS_DIR` at its `icons/gcp`.
+- For GCP only: the official Google Cloud icons as SVG files, in `$GCP_ICONS_DIR/svg/<slug>.svg`: download them from [Google's icon page](https://cloud.google.com/icons), name each file after the slug you use in the script, and point `GCP_ICONS_DIR` at the folder that holds `svg/`.
 
 ## Use it
 
@@ -32,4 +32,4 @@ brew install --cask drawio
 ## What it touches
 
 - **Writes** the generator script, `.drawio`, `.png` and `.svg` you ask for, and a shape-name cache in `~/.cache/drawio-shapes-*.txt`.
-- **Network:** none. The draw.io CLI runs locally.
+- **Network:** none with the draw.io CLI, which runs locally. The Docker fallback pulls its image the first time.

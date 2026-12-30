@@ -20,10 +20,10 @@ import xml.etree.ElementTree as ET
 
 from tokens_to_drawio import AWS_ICON_FILL, aws_group_style, card_height, card_label, load_tokens, styles
 
-# Official Google Cloud icons (~220 products) as fetched by github.com/stv-io/cloud-diagrams (`make icons`).
+# Official Google Cloud icons (~220 products) from https://cloud.google.com/icons, as svg/<slug>.svg.
 # draw.io's own GCP shapes are the 2019 "gcp2" set plus ~45 "gcp3" category icons, so they lack
 # Cloud NAT, NCC, Artifact Registry and most newer products: embed the official SVGs instead.
-# GCP_ICONS_DIR wins; otherwise the cloud-diagrams checkout behind the installed gcp-diagrams skill.
+# GCP_ICONS_DIR wins; otherwise the checkout behind the gcp-diagrams skill, if installed.
 def _gcp_icons_dir():
     if os.environ.get("GCP_ICONS_DIR"):
         return pathlib.Path(os.environ["GCP_ICONS_DIR"])

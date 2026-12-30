@@ -163,11 +163,11 @@ key that opens a dev server's URL in a chosen profile. The field is
 
 | App | `openProfile` holds | Opened with |
 |---|---|---|
-| Dia | the profile's name as Dia shows it (`myops.co.il`) | Dia's AppleScript: `make new tab at end of tabs of <profile>`, then `focus` |
+| Dia | the profile's name as Dia shows it (`example.com`) | Dia's AppleScript: `make new tab at end of tabs of <profile>`, then `focus` |
 | Chrome | the profile folder: `chrome://version` → "Profile Path", last part (`Default`, `Profile 3`) | `open -na "Google Chrome" --args --profile-directory=<folder> <url>` |
 
 ```bash
-browsers add dia-work --open-profile "myops.co.il"
+browsers add dia-work --open-profile "example.com"
 browsers add chrome-work --open-profile "Profile 3"
 browsers add chrome-work --open-profile ""        # clear it
 ```

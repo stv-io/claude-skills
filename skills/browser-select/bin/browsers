@@ -17,7 +17,7 @@ then `browsers add`.
 
 Each entry can also carry an "openProfile": how to open a URL in that profile
 from outside the browser, for launchers such as a terminal's "open dev server"
-menu. For Dia it is the profile's name as Dia shows it ("myops.co.il"), used
+menu. For Dia it is the profile's name as Dia shows it ("example.com"), used
 through Dia's AppleScript. For Chrome it is the profile folder from
 chrome://version, "Profile Path", last part ("Default", "Profile 3"), used as
 --profile-directory. This file only stores it; it never opens anything.

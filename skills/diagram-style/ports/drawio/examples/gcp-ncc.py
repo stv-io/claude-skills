@@ -3,7 +3,7 @@
 
 Shows the GCP convention: gcp_zone() boundaries (cloud > project > region) with the official icons
 embedded from the GCP icon set, house cards and role-coloured arrows inside them.
-Needs the official GCP icons: `make icons` in github.com/stv-io/cloud-diagrams (see drawio-diagrams, Requirements).
+Needs the official GCP icons: https://cloud.google.com/icons (see drawio-diagrams, Needs).
 """
 import pathlib
 import sys
