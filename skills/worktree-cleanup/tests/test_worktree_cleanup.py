@@ -250,3 +250,57 @@ def test_sort_and_orphans(e):
     r = e.run("scan", "--sort", "used", "--out", e.out, e.root).stdout
     assert r.index("/older`") < r.index("/newer`")
     assert "orphan: its repo no longer has a record" in r
+
+
+@pytest.mark.parametrize("flag", ["--skip-worktree", "--assume-unchanged"])
+def test_edits_hidden_from_git_status_need_a_look(e, flag):
+    for n in ("edited", "clean"):
+        sh(e.add(n), "git", "update-index", flag, "base.txt")
+    (e.root / "edited" / "base.txt").write_text("my local settings")
+    e.age()
+    rows = e.scan()
+    assert rows["clean"]["verdict"] == "safe"
+    assert rows["edited"]["verdict"] == "look" and "base.txt" in rows["edited"]["reasons"][0]
+    assert "REFUSED" in e.remove(e.root / "edited").stdout
+    assert sh(e.root / "edited", "git", "ls-files", "-v", "base.txt")[0] in "Sh"  # the real index is untouched
+
+
+def test_sparse_checkout_is_not_a_hidden_edit(e):
+    (e.repo / "sub").mkdir()
+    e.commit(e.repo, "sub/big.txt", "big")
+    sh(e.repo, "git", "push", "-q")
+    wt = e.add("sparse")
+    sh(wt, "git", "sparse-checkout", "set", "nothing-here")
+    assert not (wt / "sub").exists()
+    e.age()
+    assert e.scan()["sparse"]["verdict"] == "safe"
+
+
+@pytest.mark.parametrize("how", ["no-remote", "unreachable", "offline"])
+def test_detached_commits_are_kept_when_the_remote_cannot_vouch(e, how):
+    for n in ("det", "gone"):
+        e.commit(e.add(n, "--detach"), n + ".txt", n)
+    subprocess.run(["rm", "-rf", str(e.root / "gone")], check=True)
+    if how == "no-remote":
+        sh(e.repo, "git", "remote", "remove", "origin")
+    elif how == "unreachable":
+        (e.tmp / "remote.git").rename(e.tmp / "moved.git")
+    e.age()
+    flags = ["--offline"] if how == "offline" else []
+    assert {r["verdict"] for r in e.scan(*flags).values()} == {"keep"}
+    for n in ("det", "gone"):
+        assert "REFUSED" in e.remove("--allow-look", *flags, e.root / n).stdout
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+@pytest.mark.parametrize("name", ["public", ".context"])
+def test_unreadable_ignored_folder_is_look(e, name):
+    d = e.add("shut") / name
+    d.mkdir()
+    (d / "keep.txt").write_text("x")
+    e.age()
+    d.chmod(0)
+    try:
+        assert e.scan()["shut"]["verdict"] == "look"
+    finally:
+        d.chmod(0o755)

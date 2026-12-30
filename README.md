@@ -145,6 +145,7 @@ ln -s ~/code/claude-skills/skills/browser-select/bin/browsers           ~/.local
 ln -s ~/code/claude-skills/skills/claude-usage/bin/claude-usage         ~/.local/bin/claude-usage
 ln -s ~/code/claude-skills/skills/claude-usage/bin/claude-usage-capture ~/.local/bin/claude-usage-capture
 ln -s ~/code/claude-skills/skills/session-export/bin/session-export     ~/.local/bin/session-export
+ln -s ~/code/claude-skills/skills/worktree-cleanup/bin/worktree-cleanup ~/.local/bin/worktree-cleanup
 ln -s ~/code/claude-skills/skills/md-toc/bin/md-toc                     ~/.local/bin/md-toc
 ln -s ~/code/claude-skills/skills/docs-sweep/bin/docs-sweep             ~/.local/bin/docs-sweep
 ln -s ~/code/claude-skills/skills/pre-pr-review/bin/pre-pr-review     ~/.local/bin/pre-pr-review

@@ -43,7 +43,7 @@ $W remove --dry-run PATH …
 $W remove PATH …
 ```
 
-- It checks every path again and refuses anything no longer safe. Report refusals; don't work around them.
+- It checks every path again and refuses anything no longer safe. Report refusals; don't work around them, and don't lower `--days` or `--done-days` to get past one.
 - `--allow-look` also removes **look** items. Use it only for paths the user approved by name after hearing what would be lost. It never removes **keep** items.
 - Never use `git worktree remove --force`, `git worktree prune` or `rm` instead.
 - Branches stay. Deleting them is a separate question, so don't offer it as part of this.

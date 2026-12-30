@@ -227,7 +227,10 @@ def same_as_main(a, b):
     if os.path.isdir(a):
         if not os.path.isdir(b):
             return False
-        names = os.listdir(a)
+        try:
+            names = os.listdir(a)
+        except OSError:
+            return False
         return len(names) <= 500 and all(n in REBUILD or same_as_main(os.path.join(a, n), os.path.join(b, n)) for n in names)
     try:
         return os.path.isfile(b) and filecmp.cmp(a, b, shallow=False)
@@ -235,7 +238,21 @@ def same_as_main(a, b):
         return False
 
 
+def walk(top):
+    """os.walk that raises on a folder it can't read, instead of treating it as empty."""
+    def fail(err):
+        raise err
+    return os.walk(top, onerror=fail)
+
+
 def rebuildable(root, rel):
+    try:
+        return can_rebuild(root, rel)
+    except OSError:
+        return False
+
+
+def can_rebuild(root, rel):
     parts = rel.rstrip("/").split("/")
     if any(p in REBUILD for p in parts) or rel.endswith((".pyc", ".tsbuildinfo")):
         return True
@@ -249,19 +266,43 @@ def rebuildable(root, rel):
     if ".terragrunt-cache" in parts or ".terragrunt-stack" in parts:  # a local backend keeps real state in here
         if not os.path.isdir(full):
             return ".tfstate" not in parts[-1]
-        for _here, dirs, files in os.walk(full):
+        for _here, dirs, files in walk(full):
             dirs[:] = [d for d in dirs if d != ".terraform"]
             if any(".tfstate" in f for f in files):
                 return False
         return True
-    return os.path.isdir(full) and not any(files for _, _, files in os.walk(full))
+    return os.path.isdir(full) and not any(files for _, _, files in walk(full))
 
 
 def only_tool_files(root, rel):
     """True when everything with content under rel is in TOOL_FILES."""
     full = os.path.join(root, rel.rstrip("/"))
-    files = [full] if not os.path.isdir(full) else [os.path.join(h, f) for h, _, fs in os.walk(full) for f in fs]
+    try:
+        files = [full] if not os.path.isdir(full) else [os.path.join(h, f) for h, _, fs in walk(full) for f in fs]
+    except OSError:
+        return False
     return all(os.path.relpath(f, root) in TOOL_FILES or (not os.path.islink(f) and os.path.getsize(f) == 0) for f in files)
+
+
+def hidden_edits(path, gitdir):
+    """Changed files that `git status` leaves out (skip-worktree, assume-unchanged), or None when git can't say."""
+    r = git(path, "ls-files", "-v", "-z")
+    if r.returncode:
+        return None
+    flagged = [e[2:] for e in r.stdout.split("\0") if e and (e[0] == "S" or e[0].islower())]
+    flagged = [f for f in flagged if os.path.lexists(os.path.join(path, f))]  # a sparse checkout flags absent files
+    if not flagged:
+        return []
+    with tempfile.TemporaryDirectory() as tmp:  # clear the flags in a copy of the index, then ask again
+        env = {**ENV, "GIT_INDEX_FILE": os.path.join(tmp, "index")}
+        shutil.copy2(os.path.join(gitdir, "index"), env["GIT_INDEX_FILE"])
+        for flag in ("--no-skip-worktree", "--no-assume-unchanged"):
+            r = subprocess.run(["git", "-C", path, "update-index", flag, "-z", "--stdin"], env=env, capture_output=True,
+                               text=True, errors="surrogateescape", input="\0".join(flagged) + "\0")
+            if r.returncode:
+                return None
+        r = git(path, "diff", "--name-only", "-z", "--no-ext-diff", env=env)
+    return None if r.returncode else sorted(set(filter(None, r.stdout.split("\0"))) & set(flagged))
 
 
 def plural(n, word):
@@ -308,8 +349,8 @@ def inspect(repo, w, opts, procs):
                 look.append("not merged, and the remote could not be checked")
             else:
                 look.append(f"{plural(n, 'commit') if n is not None else 'commits'} not on the remote")
-                refs = git(repo.path, "for-each-ref", "--contains", sha, "--format=%(refname)").stdout.split()
-                if not refs:
+            if n != 0:  # whatever the remote's state: does anything in this clone still hold them?
+                if not git(repo.path, "for-each-ref", "--contains", sha, "--format=%(refname)").stdout.split():
                     keep.append("detached, and no branch holds its commits: removing it would lose them")
                 elif branch:
                     row["notes"].append("the local branch stays")
@@ -324,8 +365,8 @@ def inspect(repo, w, opts, procs):
             keep.append(f"locked: {why}")
 
     if not os.path.isdir(path):
-        if path.startswith("/Volumes/") and not os.path.isdir("/".join(path.split("/")[:3])):
-            look.append("on a drive that isn't connected")
+        if path.startswith(("/Volumes/", "/mnt/", "/media/", "/run/media/")) and not os.path.isdir(os.path.dirname(path)):
+            look.append("its drive may not be connected")
             row.update(verdict="look", reasons=look)
         elif keep or not has_sha:
             row.update(verdict="keep" if keep else "look", reasons=["folder is gone"] + keep + look)
@@ -358,6 +399,12 @@ def inspect(repo, w, opts, procs):
             skip = entry[0] in "RC"
     if changed:
         keep.append(plural(len(changed), "uncommitted change"))
+    hidden = hidden_edits(path, gitdir)
+    if hidden is None:
+        look.append("could not check for edits hidden from git status")
+    elif hidden:
+        look.append("edits hidden from git status (skip-worktree or assume-unchanged): " + ", ".join(hidden[:4])
+                    + (f" +{len(hidden) - 4}" if len(hidden) > 4 else ""))
     unique = [i for i in ignored if not rebuildable(path, i)
               and not (repo.main and same_as_main(os.path.join(path, i.rstrip("/")), os.path.join(repo.main, i.rstrip("/"))))]
     row["tool_files"] = [i for i in unique if only_tool_files(path, i)]
@@ -470,7 +517,7 @@ def cmd_scan(opts):
     roots = [os.path.realpath(os.path.expanduser(r)) for r in opts.roots or ["~/code"]]
     for r in roots:
         if not os.path.isdir(r):
-            sys.exit(f"not a folder: {r}")
+            sys.exit(f"not a folder: {r} (pass the folder your repos are in)")
     rows, warnings, n = scan(roots, opts)
     text = report(rows, warnings, n, opts)
     out = Path(opts.out).expanduser()
@@ -550,6 +597,7 @@ def main():
             p.add_argument("--allow-look", action="store_true", help="also remove 'look' worktrees the user named")
             p.add_argument("paths", nargs="+")
     opts = ap.parse_args()
+    sys.stdout.reconfigure(errors="replace")  # file names that aren't UTF-8
     (cmd_scan if opts.cmd == "scan" else cmd_remove)(opts)
 
 
