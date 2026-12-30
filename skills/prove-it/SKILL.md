@@ -23,14 +23,14 @@ The mechanical parts go through `bin/prove-it` in this skill's folder (`P=<this 
 
 ## Steps
 
-1. **Claims.** Read the diff, the commits, and the ticket or PR if there is one. Write 1–5 claims, each as something a user of the change would notice, and next to each, what would disprove it. Include what must *not* change. If the intent is unclear, ask before building anything. Record each one: `$P claim "<claim>" --disproof "<what would disprove it>"`.
+1. **Claims.** `$P start [BASE]` first: it makes the run folder and a detached worktree at the merge base, and prints both paths. Then read the diff, the commits, and the ticket or PR if there is one. Write 1–5 claims, each as something a user of the change would notice, and next to each, what would disprove it. Include what must *not* change. If the intent is unclear, ask before building anything. Record each one: `$P claim "<claim>" --disproof "<what would disprove it>"`.
 2. **Way to run it.** Look in `AGENTS.md`, `CLAUDE.md`, the README, CI config and scripts first, and use what's there. Build only what's missing, as small as possible.
-3. **Base first.** `$P start [BASE]` makes the run folder and a detached worktree at the merge base, and prints both paths. Run each check there, without the change. It should fail or show the old behaviour. A check that gives the same answer on both sides proves nothing; fix it or mark the claim not proven.
+3. **Base first.** Run each check in the base worktree, without the change. It should fail or show the old behaviour. A check that gives the same answer on both sides proves nothing; fix it or mark the claim not proven.
 4. **Then the change.** Same commands, same inputs. Say whether uncommitted edits were included.
 5. **Try to break it.** At least one bad input, edge case or second run per claim.
 6. **Report.** Save output under the run folder's `evidence/` (it lives in `.git/prove-it/`, where it can't be committed by accident). Record each claim:
    `$P record N --result proven|failed|not-proven|plan-checked --base "<without>" --change "<with>" --command "<cmd>" --evidence <file> --broke "<what you tried>"`.
-   It refuses `proven` when both sides read the same or there is no evidence, and `not-proven` without `--why`. Add `$P not-covered "…"` for every gap and `$P left "…"` for anything you leave behind. Then `$P report` writes `report.md` in the shape of [`report-template.md`](report-template.md); fill in its one-sentence verdict, and give the user the results table in the chat, failures first. It exits 1 while a claim has no result or "Not covered" is empty.
+   It refuses `proven` when both sides read the same or there is no evidence, `not-proven` without `--why`, and `plan-checked` without `--base` and `--change`. Add `$P not-covered "…"` for every gap and `$P left "…"` for anything you leave behind. Then `$P report` writes `report.md` in the shape of [`report-template.md`](report-template.md); fill in its one-sentence verdict, and give the user the results table in the chat, failures first. It exits 1 while a claim has no result or "Not covered" is empty.
 7. **Keep what's reusable.** If you worked out how to start or check something and it isn't written down, propose a short `AGENTS.md` section: start, check, stop. Show the diff.
 8. **Clean up:** `$P finish` removes the base worktree, the `kind` clusters this run started and any plan files in the run folder, and lists plan files it finds in the repo. Stop any other containers and servers you started yourself.
 

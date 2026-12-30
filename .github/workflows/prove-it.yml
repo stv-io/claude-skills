@@ -7,11 +7,15 @@ on:
     branches: [main]
     paths: ['skills/prove-it/**', '.github/workflows/prove-it.yml']
 
+permissions:
+  contents: read
+
 jobs:
   # bin/prove-it promises macOS's system Python 3.9. kind itself isn't exercised in CI.
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix: { python: ['3.9', '3.15'] }
     defaults: { run: { working-directory: skills/prove-it/tests } }
     steps:

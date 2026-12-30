@@ -12,7 +12,7 @@ diff -u base/rendered.yaml change/rendered.yaml
 - Take the values from the ArgoCD Application, including inline `values`, `valuesObject` and `parameters`.
 - Charts that use `lookup` or generate random secrets differ on every render. Render the base twice to find that noise.
 - Every changed line should be explained by a claim. Look for changed selectors, `volumeClaimTemplates` and other immutable fields: they render fine and fail on upgrade.
-- If the `chart-compat` skill is installed, use it for chart version bumps.
+- If you have a `chart-compat` skill (not part of this repo), use it for chart version bumps.
 
 ## 2. Run it in a local cluster
 

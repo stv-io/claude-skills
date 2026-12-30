@@ -113,7 +113,7 @@ Before a branch becomes a PR, Claude lists what the change changed (names, numbe
 
 ### prove-it
 
-You run `/prove-it` on a branch. Claude writes down what the change claims, runs the same check on the base branch and on the change, tries to break it, and reports the evidence, including what it couldn't check. `bin/prove-it` keeps the rules: it sets up the base worktree, refuses "proven" when both sides gave the same answer or there's no saved evidence, compares Terraform plans without writing them to disk, and gives `kind` a kubeconfig of its own so it never touches your real clusters. [Read more →](skills/prove-it)
+You run `/prove-it` on a branch. Claude writes down what the change claims, runs the same check on the base branch and on the change, tries to break it, and reports the evidence, including what it couldn't check. `bin/prove-it` keeps the rules: it sets up the base worktree, refuses "proven" when both sides gave the same answer or there's no saved evidence, compares Terraform plans without writing their JSON to disk, and gives `kind` a kubeconfig of its own so it never touches your real clusters. [Read more →](skills/prove-it)
 
 ### pre-pr-review
 

@@ -9,7 +9,8 @@ import pytest
 
 P = pathlib.Path(__file__).resolve().parent.parent / "bin" / "prove-it"
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
-       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
+       "GIT_CONFIG_GLOBAL": os.devnull}
 
 
 def git(repo, *args):
@@ -144,3 +145,76 @@ def test_kind_up_refuses_without_kind(repo, tmp_path):
                        env={**ENV, "PATH": git_dir if not shutil.which("kind", path=git_dir) else str(tmp_path)})
     assert r.returncode != 0 and "kind is not installed" in r.stderr
     pi(repo, "finish")
+
+
+def test_evidence_with_the_same_name_is_kept_apart(repo, tmp_path):
+    pi(repo, "start", "main")
+    for side in ("base", "change"):
+        (tmp_path / side).mkdir()
+        (tmp_path / side / "out.txt").write_text(side)
+    pi(repo, "claim", "prints new")
+    for _ in range(2):  # recording again reuses the copies
+        pi(repo, "record", 1, "--result", "proven", "--base", "a", "--change", "b",
+           "--evidence", tmp_path / "base" / "out.txt", tmp_path / "change" / "out.txt")
+    root = repo / ".git" / "prove-it"
+    d = root / (root / "latest").read_text().strip()
+    assert [(d / e).read_text() for e in run_json(repo)["claims"][0]["evidence"]] == ["base", "change"]
+    assert len(list((d / "evidence").iterdir())) == 2
+    pi(repo, "finish")
+
+
+@pytest.mark.parametrize("cmd", [("kind", "down"), ("finish",)])
+def test_a_cluster_that_was_not_deleted_stays_on_record(repo, tmp_path, cmd):
+    pi(repo, "start", "main")
+    root = repo / ".git" / "prove-it"
+    f = root / (root / "latest").read_text().strip() / "run.json"
+    f.write_text(json.dumps({**json.loads(f.read_text()), "clusters": [{"name": "c1", "kubeconfig": "/none"}]}))
+    fake = tmp_path / "bin" / "kind"
+    fake.parent.mkdir()
+    env = {**ENV, "PATH": f"{fake.parent}{os.pathsep}{ENV['PATH']}"}
+    for code, left in ((1, 1), (0, 0)):
+        fake.write_text(f"#!/bin/sh\nexit {code}\n")
+        fake.chmod(0o755)
+        r = subprocess.run([sys.executable, str(P), *cmd], cwd=repo, capture_output=True, text=True, env=env)
+        assert r.returncode == code and len(run_json(repo)["clusters"]) == left
+        assert ("NOT deleted" in r.stderr) == bool(code) and ("deleted kind cluster" in r.stdout) != bool(code)
+    pi(repo, "finish")
+
+
+def test_new_files_count_as_uncommitted(repo):
+    git(repo, "switch", "-q", "main")
+    (repo / "new.sh").write_text("echo hi\n")
+    assert "plus uncommitted edits" in pi(repo, "start", "main").stdout
+    pi(repo, "finish")
+
+
+def test_finish_after_the_base_worktree_was_deleted_and_unfinished_runs(repo):
+    pi(repo, "start", "main")
+    assert "never finished" in pi(repo, "start", "main").stderr
+    root = repo / ".git" / "prove-it"
+    for d in [p for p in root.iterdir() if p.is_dir()]:
+        shutil.rmtree(json.loads((d / "run.json").read_text())["base_worktree"])
+        pi(repo, "--run", d, "finish")
+    out = subprocess.run(["git", "worktree", "list"], cwd=repo, capture_output=True, text=True, env=ENV).stdout
+    assert len(out.splitlines()) == 1
+
+
+def test_finish_updates_the_report_and_lists_terragrunt_plans(repo):
+    pi(repo, "start", "main")
+    pi(repo, "claim", "c")
+    assert "--base" in pi(repo, "record", 1, "--result", "plan-checked", ok=False).stderr
+    pi(repo, "record", 1, "--result", "plan-checked", "--base", "none", "--change", "1 update")
+    pi(repo, "not-covered", "apply")
+    pi(repo, "report")
+    root = repo / ".git" / "prove-it"
+    md = root / (root / "latest").read_text().strip() / "report.md"
+    assert "Still running" in md.read_text()
+    (repo / ".terragrunt-cache" / "h").mkdir(parents=True)
+    (repo / ".terragrunt-cache" / "h" / "plan.bin").write_text("secret")
+    assert ".terragrunt-cache/h/plan.bin" in pi(repo, "finish").stdout
+    assert "Still running" not in md.read_text()
+
+
+def test_tf_actions_lists_changed_outputs(tmp_path):
+    p = {"output_changes": {"url": {"actions": ["update"]}, "same": {"actions": ["no-op"]}}}
+    assert pi(tmp_path, "tf-actions", "-", stdin=json.dumps(p)).stdout == "update output.url\n"

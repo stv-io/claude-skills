@@ -22,6 +22,7 @@ Python 3.9+, stdlib only.
 """
 import argparse
 import datetime
+import filecmp
 import fnmatch
 import json
 import os
@@ -35,7 +36,7 @@ RESULTS = ("failed", "not-proven", "plan-checked", "proven")  # report order: fa
 LABEL = {"proven": "Proven", "failed": "Failed", "not-proven": "Not proven",
          "plan-checked": "Plan checked, not applied"}
 PLAN_FILES = ("plan.bin", "tfplan", "*.tfplan", "plan.json", "tfplan.json")
-SKIP_DIRS = {".git", ".terraform", ".terragrunt-cache", "node_modules"}
+SKIP_DIRS = {".git", ".terraform", "node_modules"}
 
 
 def die(msg, code=2):
@@ -102,6 +103,10 @@ def cmd_start(a):
     head = git("rev-parse", "HEAD")
     if mb == head and not git("status", "--porcelain"):
         die(f"HEAD is the merge base with {base} and nothing is uncommitted: there is no change to prove")
+    latest = runs_root() / "latest"
+    prev = runs_root() / latest.read_text().strip() if latest.exists() else None
+    if prev and (prev / "run.json").exists() and not load(prev)["finished"]:
+        print(f"prove-it: the last run was never finished; clean it up with `prove-it --run {prev} finish`", file=sys.stderr)
     name = utc("%Y-%m-%d-%H%M")
     d = runs_root() / name
     n = 1
@@ -114,7 +119,7 @@ def cmd_start(a):
     run = {
         "started": utc(), "repo": top,
         "branch": git("rev-parse", "--abbrev-ref", "HEAD"), "head": head,
-        "uncommitted": bool(git("status", "--porcelain", "--untracked-files=no")),
+        "uncommitted": bool(git("status", "--porcelain")),
         "base": base, "merge_base": mb, "base_worktree": str(wt),
         "claims": [], "not_covered": [], "left": [], "clusters": [], "finished": None,
     }
@@ -156,7 +161,7 @@ def cmd_record(a):
     if not 1 <= a.id <= len(r["claims"]):
         die(f"no claim {a.id}")
     c = r["claims"][a.id - 1]
-    if a.result in ("proven", "failed") and not (a.base and a.change):
+    if a.result in ("proven", "failed", "plan-checked") and not (a.base and a.change):
         die(f"{a.result} needs --base and --change: what happened without and with the change")
     if a.result == "proven":
         if a.base.strip() == a.change.strip():
@@ -172,7 +177,10 @@ def cmd_record(a):
         if not p.is_file():
             die(f"evidence {f} is not a file")
         if d.resolve() not in p.parents:
-            dest = d / "evidence" / p.name
+            dest, i = d / "evidence" / p.name, 1
+            while dest.exists() and not filecmp.cmp(p, dest, shallow=False):  # never overwrite other evidence
+                i += 1
+                dest = d / "evidence" / f"{p.stem}-{i}{p.suffix}"
             shutil.copy2(p, dest)
             p = dest.resolve()
         saved.append(str(p.relative_to(d.resolve())))
@@ -212,7 +220,7 @@ def cmd_report(a):
             res = "**Failed**"
         table.append(f"| {c['id']} | {cell(c['text'])} | {res} | {cell(c.get('base'))} | "
                      f"{cell(c.get('change') or c.get('why'))} |")
-    out = [f"# Does it work? {a.title or r['branch']}", "", head + " <One sentence: what this means for merging.>", "",
+    out = [f"# Does it work? {a.title or (r['head'][:10] if r['branch'] == 'HEAD' else r['branch'])}", "", head + " <One sentence: what this means for merging.>", "",
            f"**Checked:** `{r['branch']}` at `{r['head'][:10]}`"
            f"{', plus uncommitted edits' if r['uncommitted'] else ''} against `{r['base']}` "
            f"at `{r['merge_base'][:10]}`, {r['started']}", "", *table, "", "## Evidence", ""]
@@ -266,6 +274,9 @@ def cmd_tf_actions(a):
             continue
         act = "replace" if sorted(acts) == ["create", "delete"] else "/".join(acts)
         lines.append(f"{act} {rc['address']}")
+    for name, ch in (plan.get("output_changes") or {}).items():
+        if ch["actions"] != ["no-op"]:
+            lines.append(f"{'/'.join(ch['actions'])} output.{name}")
     for line in sorted(lines):
         print(line)
     n = {}
@@ -303,16 +314,37 @@ def which(tool):
         die(f"{tool} is not installed")
 
 
+def delete_clusters(d, r):
+    """Delete the clusters this run started. The ones that couldn't be deleted stay on record; True when none do."""
+    left = []
+    for k in r["clusters"]:
+        if not shutil.which("kind"):
+            why = "kind is not on PATH"
+        elif subprocess.run(["kind", "delete", "cluster", "--name", k["name"], "--kubeconfig", k["kubeconfig"]]).returncode:
+            why = "kind delete failed"
+        else:
+            print(f"deleted kind cluster {k['name']}")
+            continue
+        left.append(k)
+        print(f"NOT deleted: kind cluster {k['name']} ({why}); it stays on record, run this again", file=sys.stderr)
+    r["clusters"] = left
+    save(d, r)
+    return not left
+
+
 def cmd_kind(a):
     d = run_dir(a.run)
     r = load(d)
     which("kind")
     if a.action == "up":
         which("kubectl")
+        which("docker")
         if subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
             die("Docker isn't running; ask before starting it")
-        existing = subprocess.run(["kind", "get", "clusters"], capture_output=True, text=True).stdout.split()
-        if a.name in existing:
+        got = subprocess.run(["kind", "get", "clusters"], capture_output=True, text=True)
+        if got.returncode != 0:
+            die(f"can't list kind clusters, so can't tell whether {a.name} is free: {got.stderr.strip()}")
+        if a.name in got.stdout.split():
             die(f"a kind cluster named {a.name} already exists and this run didn't start it; pick --name")
         kc = d / f"kubeconfig-{a.name}"
         cmd = ["kind", "create", "cluster", "--name", a.name, "--kubeconfig", str(kc), "--wait", "120s"]
@@ -327,11 +359,8 @@ def cmd_kind(a):
         if ctx != f"kind-{a.name}":
             die(f"the kubeconfig points at {ctx!r}, not kind-{a.name}: stop", 1)
         print(f"export KUBECONFIG={kc}   # set it in every shell call; context is {ctx}")
-    else:
-        for k in r["clusters"]:
-            subprocess.run(["kind", "delete", "cluster", "--name", k["name"], "--kubeconfig", k["kubeconfig"]])
-        r["clusters"] = []
-        save(d, r)
+    elif not delete_clusters(d, r):
+        sys.exit(1)
 
 
 # ---------------------------------------------------------------- clean up
@@ -339,16 +368,11 @@ def cmd_kind(a):
 def cmd_finish(a):
     d = run_dir(a.run)
     r = load(d)
-    if r["clusters"] and shutil.which("kind"):
-        for k in r["clusters"]:
-            subprocess.run(["kind", "delete", "cluster", "--name", k["name"], "--kubeconfig", k["kubeconfig"]])
-            print(f"deleted kind cluster {k['name']}")
-        r["clusters"] = []
-    elif r["clusters"]:
-        print(f"kind isn't on PATH; clusters still recorded: {', '.join(k['name'] for k in r['clusters'])}")
+    clean = delete_clusters(d, r)
     wt = pathlib.Path(r["base_worktree"])
-    if wt.exists():
-        # --force: our own detached throwaway; init and builds leave untracked files in it
+    if f"worktree {wt.resolve()}" in git("worktree", "list", "--porcelain").splitlines() or wt.exists():
+        # --force: our own detached throwaway; init and builds leave untracked files in it.
+        # It also drops the record when the folder itself is already gone.
         git("worktree", "remove", "--force", str(wt))
         shutil.rmtree(wt.parent, ignore_errors=True)
         print(f"removed base worktree {wt}")
@@ -361,15 +385,21 @@ def cmd_finish(a):
         print(f"deleted plan files (they hold secrets): {', '.join(removed)}")
     stray = []
     for root, dirs, files in os.walk(r["repo"]):
-        dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
+        dirs[:] = [x for x in dirs if x not in SKIP_DIRS]  # Terragrunt plans can land in .terragrunt-cache
         stray += [os.path.join(root, f) for f in files if any(fnmatch.fnmatch(f, pat) for pat in PLAN_FILES)]
     if stray:
         print("plan files in the repo, not deleted (check whether this run made them):")
         for p in stray:
             print(f"  {p}")
-    r["finished"] = utc()
-    save(d, r)
+    if clean:
+        r["finished"] = utc()
+        save(d, r)
+        rep = d / "report.md"
+        if rep.exists():
+            rep.write_text("".join(x for x in rep.read_text().splitlines(True) if not x.startswith("- Still running or on disk:")))
     print(f"report and evidence stay in {d}")
+    if not clean:
+        sys.exit(1)
 
 
 def main(argv=None):

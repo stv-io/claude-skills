@@ -4,17 +4,19 @@
 
 **Checked:** `<branch>` at `<sha>`<, plus uncommitted edits> against `<base>` at `<sha>`, <date and time, UTC>
 
-| Claim | Result | Without the change | With the change |
-|---|---|---|---|
-| <what a user would notice> | Proven / Failed / Not proven / Plan checked, not applied | <what happened> | <what happened> |
+| # | Claim | Result | Without the change | With the change |
+|---|---|---|---|---|
+| 1 | <what a user would notice> | Proven / Failed / Not proven / Plan checked, not applied | <what happened> | <what happened> |
 
 ## Evidence
 
-### <Claim>
+### 1. <Claim>
 
+- **Would be disproved by:** <what>
 - **Command:** `<exact command>`
 - **Output:** <the lines that matter; link the full file>
 - **Tried to break it with:** <input>, which gave <result>
+- **Why not proven:** <only for that result>
 
 ## Not covered
 

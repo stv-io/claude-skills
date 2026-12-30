@@ -14,13 +14,13 @@ A plan of the change alone also shows drift that was already there. Plan the sam
 
 ```bash
 tf init -input=false -lockfile=readonly
-tf plan -input=false -lock=false -out=plan.bin -detailed-exitcode   # 0 no changes, 2 changes, 1 error
-tf show -json plan.bin | $P tf-actions - > "$RUN/evidence/base-actions.txt"   # then change-actions.txt from the change
-rm plan.bin
+tf plan -input=false -lock=false -out="$RUN/plan.bin" -detailed-exitcode   # 0 no changes, 2 changes, 1 error
+tf show -json "$RUN/plan.bin" | $P tf-actions - > "$RUN/evidence/base-actions.txt"   # then change-actions.txt from the change
+rm "$RUN/plan.bin"
 $P tf-compare "$RUN/evidence/base-actions.txt" "$RUN/evidence/change-actions.txt"
 ```
 
-`tf-actions` reads the plan JSON on stdin, so it is never written to disk. It prints one sorted `action address` line per change (`replace` for delete-and-create) and the counts on stderr. `tf-compare` lists what only one side does and flags each `delete` or `replace` the change adds; "identical" means the plan doesn't show the claim.
+`tf-actions` reads the plan JSON on stdin, so the JSON is never written to disk. The binary plan does touch the disk, briefly and only in the run folder; the full path matters, because Terragrunt puts a relative `-out` inside `.terragrunt-cache`. `tf-actions` prints one sorted `action address` line per change (`replace` for delete-and-create) with changed outputs as `output.NAME`, and the counts on stderr. `tf-compare` lists what only one side does and flags each `delete` or `replace` the change adds; "identical" means the plan doesn't show the claim.
 
 - `-lock=false` keeps a read-only check from blocking someone's real run. If an apply is in progress, the plan isn't reliable: wait.
 - With Terragrunt, plan the units the diff touches **and** the ones that depend on them. Mock outputs make a dependent plan unreliable; say so.
